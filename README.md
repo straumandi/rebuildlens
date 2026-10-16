@@ -6,6 +6,8 @@ CacheWhy is a proposed open-source diagnostic tool that compares two builds, ide
 
 > **Status: planning.** This repository contains the product definition and implementation roadmap. There is no installable application yet. Commands and output below describe the intended interface; they are not available commands.
 
+**Publication plan:** incubate in a private repository. The owner will decide when useful functionality is ready for a public open-source release.
+
 ## The problem
 
 A build can succeed while wasting minutes recompiling or retesting work that developers expected to reuse. Existing logs expose fingerprints and cache keys, but following those differences through task dependencies takes time. A changed generator output, absolute checkout path, toolchain version, or broad input declaration can invalidate more work than expected.
