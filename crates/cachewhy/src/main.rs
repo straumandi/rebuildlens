@@ -1,0 +1,138 @@
+mod model;
+mod server;
+include!("common.rs");
+use anyhow::Result;
+use clap::{Parser, Subcommand};
+use std::path::PathBuf;
+#[derive(Parser)]
+#[command(
+    version,
+    about = "Find out why your build rebuilt.",
+    after_help = "Start: cachewhy demo\nSource preview: pnpm install && pnpm build:web\nImports actual Turbo summaries. Does not execute imported commands."
+)]
+struct Cli {
+    #[command(subcommand)]
+    command: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    /// Compare actual Turbo run summaries (not dry-run JSON)
+    Compare {
+        before: PathBuf,
+        after: PathBuf,
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        open: bool,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        html: bool,
+        #[arg(long)]
+        no_browser: bool,
+        #[arg(long, default_value_t = 0)]
+        port: u16,
+    },
+    /// Open a recorded real-build fixture comparison
+    Demo {
+        #[arg(long)]
+        no_browser: bool,
+        #[arg(long, default_value_t = 0)]
+        port: u16,
+    },
+    /// Emit the versioned report JSON Schema
+    Schema,
+}
+#[tokio::main]
+async fn main() -> std::process::ExitCode {
+    match run(Cli::parse()).await {
+        Ok(code) => std::process::ExitCode::from(code),
+        Err(e) => {
+            eprintln!(
+                "\n  CacheWhy couldn't compare these builds.\n\n  {}\n",
+                safe(&format!("{e:#}"))
+            );
+            std::process::ExitCode::from(2)
+        }
+    }
+}
+async fn run(cli: Cli) -> Result<u8> {
+    match cli.command {
+        Commands::Schema => {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&schemars::schema_for!(model::Report))?
+            );
+            Ok(0)
+        }
+        Commands::Demo { no_browser, port } => {
+            let r: model::Report = serde_json::from_value(read(
+                &server::workspace().join("packages/contracts/demo.json"),
+            )?)?;
+            server::serve(r, port, no_browser).await?;
+            Ok(0)
+        }
+        Commands::Compare {
+            before,
+            after,
+            json,
+            open,
+            output,
+            html,
+            no_browser,
+            port,
+        } => {
+            let report =
+                model::analyze(serde_json::json!({"before":read(&before)?,"after":read(&after)?}))?;
+            if let Some(path) = output {
+                write_report(&report, &path, html)?;
+            }
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?)
+            } else {
+                render(&report);
+            }
+            if open {
+                server::serve(report, port, no_browser).await?;
+            }
+            Ok(0)
+        }
+    }
+}
+fn render(r: &model::Report) {
+    use std::io::IsTerminal;
+    let color = std::io::stdout().is_terminal() && std::env::var_os("NO_COLOR").is_none();
+    let accent = if color { "\x1b[38;5;215m" } else { "" };
+    let reset = if color { "\x1b[0m" } else { "" };
+    println!(
+        "\n  {accent}◈ CacheWhy{reset} · task cache comparison\n\n  {} → {}\n",
+        safe(&r.before.id),
+        safe(&r.after.id)
+    );
+    for t in &r.tasks {
+        println!(
+            "  {:<32} {} → {}\n  {}\n",
+            safe(&t.id),
+            safe(&t.before_status),
+            safe(&t.after_status),
+            t.title
+        );
+        for d in &t.changes {
+            println!(
+                "    {}  {} → {}",
+                safe(&d.field),
+                safe(d.before.as_deref().unwrap_or("unavailable")),
+                safe(d.after.as_deref().unwrap_or("unavailable"))
+            );
+        }
+        println!("  {}\n  Next: {}\n", t.explanation, t.next_step);
+    }
+    println!(
+        "  Evidence limits\n  {}\n",
+        r.warnings
+            .iter()
+            .map(|s| safe(s))
+            .collect::<Vec<_>>()
+            .join("\n  ")
+    );
+}

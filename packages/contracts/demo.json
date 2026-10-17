@@ -1,0 +1,158 @@
+{
+  "schemaVersion": 1,
+  "product": "CacheWhy",
+  "source": "recorded real Turbo fixture",
+  "before": {
+    "id": "3KnjD9UFJs00pd8WrMWhsTaHC4t",
+    "tool": "Turborepo task cache",
+    "version": "2.10.13",
+    "durationMs": 192
+  },
+  "after": {
+    "id": "3KnjDHfJOrMh1iFeHQNnHYOtt3P",
+    "tool": "Turborepo task cache",
+    "version": "2.10.13",
+    "durationMs": 448
+  },
+  "tasks": [
+    {
+      "id": "@fixture/shared#build",
+      "package": "@fixture/shared",
+      "name": "build",
+      "beforeStatus": "HIT",
+      "afterStatus": "MISS",
+      "beforeHash": "824e43f8ba6ffd37",
+      "afterHash": "eeaae2681b0bcf52",
+      "durationMs": 152,
+      "changes": [
+        {
+          "field": "src/index.js",
+          "before": "13760c41673facf2b39122b77ea47b3aca2c88e4",
+          "after": "ab80d3743bd91d04f00234d4b61b956c0879491f",
+          "kind": "file"
+        }
+      ],
+      "dependencies": [],
+      "changedDependencies": [],
+      "rule": "changed-input",
+      "title": "Declared file inputs changed.",
+      "explanation": "Turbo recorded different input fingerprints. These changes are evidence relevant to its task hash; no file content or precise exclusive cause is inferred.",
+      "nextStep": "Review the changed paths. Keep correctness-critical inputs declared.",
+      "evidence": "Turbo run summary schema 1 · tasks[].inputs/hash/cache/execution/dependencies"
+    },
+    {
+      "id": "@fixture/shared#test",
+      "package": "@fixture/shared",
+      "name": "test",
+      "beforeStatus": "MISS",
+      "afterStatus": "MISS",
+      "beforeHash": "d7d572abe03f60d8",
+      "afterHash": "a0fc5e71d33aaba4",
+      "durationMs": 149,
+      "changes": [
+        {
+          "field": "src/index.js",
+          "before": "13760c41673facf2b39122b77ea47b3aca2c88e4",
+          "after": "ab80d3743bd91d04f00234d4b61b956c0879491f",
+          "kind": "file"
+        }
+      ],
+      "dependencies": [
+        "@fixture/shared#build"
+      ],
+      "changedDependencies": [
+        "@fixture/shared#build"
+      ],
+      "rule": "changed-input",
+      "title": "Declared file inputs changed.",
+      "explanation": "Turbo recorded different input fingerprints. These changes are evidence relevant to its task hash; no file content or precise exclusive cause is inferred.",
+      "nextStep": "Review the changed paths. Keep correctness-critical inputs declared.",
+      "evidence": "Turbo run summary schema 1 · tasks[].inputs/hash/cache/execution/dependencies"
+    },
+    {
+      "id": "@fixture/web#build",
+      "package": "@fixture/web",
+      "name": "build",
+      "beforeStatus": "HIT",
+      "afterStatus": "MISS",
+      "beforeHash": "9871e162e61f376f",
+      "afterHash": "c3712e9ecb7feb75",
+      "durationMs": 150,
+      "changes": [],
+      "dependencies": [
+        "@fixture/shared#build"
+      ],
+      "changedDependencies": [
+        "@fixture/shared#build"
+      ],
+      "rule": "upstream-link",
+      "title": "An upstream task hash changed.",
+      "explanation": "A recorded dependency edge connects this task to a changed upstream hash. Propagation is an investigation path, not proof of changed output bytes.",
+      "nextStep": "Open the linked task and inspect its input changes.",
+      "evidence": "Turbo run summary schema 1 · tasks[].inputs/hash/cache/execution/dependencies"
+    },
+    {
+      "id": "@fixture/web#test",
+      "package": "@fixture/web",
+      "name": "test",
+      "beforeStatus": "MISS",
+      "afterStatus": "MISS",
+      "beforeHash": "1fed087b3d3184b9",
+      "afterHash": "9609b043f7510d10",
+      "durationMs": 137,
+      "changes": [],
+      "dependencies": [
+        "@fixture/web#build"
+      ],
+      "changedDependencies": [
+        "@fixture/web#build"
+      ],
+      "rule": "upstream-link",
+      "title": "An upstream task hash changed.",
+      "explanation": "A recorded dependency edge connects this task to a changed upstream hash. Propagation is an investigation path, not proof of changed output bytes.",
+      "nextStep": "Open the linked task and inspect its input changes.",
+      "evidence": "Turbo run summary schema 1 · tasks[].inputs/hash/cache/execution/dependencies"
+    },
+    {
+      "id": "@fixture/api#build",
+      "package": "@fixture/api",
+      "name": "build",
+      "beforeStatus": "HIT",
+      "afterStatus": "HIT",
+      "beforeHash": "5476628db6885586",
+      "afterHash": "5476628db6885586",
+      "durationMs": 1,
+      "changes": [],
+      "dependencies": [],
+      "changedDependencies": [],
+      "rule": "reused",
+      "title": "This task reused its cached result.",
+      "explanation": "Turbo reported a task cache HIT. Changed evidence is still shown if present.",
+      "nextStep": "No cache miss to investigate in the second build.",
+      "evidence": "Turbo run summary schema 1 · tasks[].inputs/hash/cache/execution/dependencies"
+    },
+    {
+      "id": "@fixture/api#test",
+      "package": "@fixture/api",
+      "name": "test",
+      "beforeStatus": "MISS",
+      "afterStatus": "HIT",
+      "beforeHash": "037e469a9c44d035",
+      "afterHash": "037e469a9c44d035",
+      "durationMs": 0,
+      "changes": [],
+      "dependencies": [
+        "@fixture/api#build"
+      ],
+      "changedDependencies": [],
+      "rule": "reused",
+      "title": "This task reused its cached result.",
+      "explanation": "Turbo reported a task cache HIT. Changed evidence is still shown if present.",
+      "nextStep": "No cache miss to investigate in the second build.",
+      "evidence": "Turbo run summary schema 1 · tasks[].inputs/hash/cache/execution/dependencies"
+    }
+  ],
+  "warnings": [
+    "Task cache evidence only. Inner Next.js compiler/runtime caches were not observed. Input fingerprints do not reveal file text or prove an input is unnecessary."
+  ]
+}

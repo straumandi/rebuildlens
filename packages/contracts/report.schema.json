@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Report",
+  "type": "object",
+  "properties": {
+    "after": {
+      "$ref": "#/$defs/Run"
+    },
+    "before": {
+      "$ref": "#/$defs/Run"
+    },
+    "product": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "source": {
+      "type": "string"
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Task"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "product",
+    "source",
+    "before",
+    "after",
+    "tasks",
+    "warnings"
+  ],
+  "$defs": {
+    "Difference": {
+      "type": "object",
+      "properties": {
+        "after": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "before": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "field": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "kind"
+      ]
+    },
+    "Run": {
+      "type": "object",
+      "properties": {
+        "durationMs": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "id": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "tool",
+        "version"
+      ]
+    },
+    "Task": {
+      "type": "object",
+      "properties": {
+        "afterHash": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "afterStatus": {
+          "type": "string"
+        },
+        "beforeHash": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "beforeStatus": {
+          "type": "string"
+        },
+        "changedDependencies": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Difference"
+          }
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "durationMs": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "evidence": {
+          "type": "string"
+        },
+        "explanation": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "nextStep": {
+          "type": "string"
+        },
+        "package": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "package",
+        "name",
+        "beforeStatus",
+        "afterStatus",
+        "changes",
+        "dependencies",
+        "changedDependencies",
+        "rule",
+        "title",
+        "explanation",
+        "nextStep",
+        "evidence"
+      ]
+    }
+  }
+}
