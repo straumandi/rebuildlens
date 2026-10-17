@@ -8,6 +8,8 @@ CacheWhy is a proposed open-source diagnostic tool that compares two builds, ide
 
 **Publication plan:** incubate in a private repository. The owner will decide when useful functionality is ready for a public open-source release.
 
+See the [full implementation plan](docs/IMPLEMENTATION_PLAN.md) for technology tradeoffs, capture contracts, local backend interfaces, UI/UX, milestones, and acceptance criteria.
+
 ## The problem
 
 A build can succeed while wasting minutes recompiling or retesting work that developers expected to reuse. Existing logs expose fingerprints and cache keys, but following those differences through task dependencies takes time. A changed generator output, absolute checkout path, toolchain version, or broad input declaration can invalidate more work than expected.
@@ -65,7 +67,9 @@ flowchart TD
   Inspect["Optional content snapshots"] --> Capture
 ```
 
-Recommended starting stack:
+Selected core and frontend direction: Rust + Kotlin, with React + TypeScript. The owner chose this after reviewing backend alternatives. Individual libraries and adapter integration details remain subject to implementation validation.
+
+Starting stack:
 
 - **Kotlin Gradle adapter:** operates close to task execution and Gradle metadata. First spike must establish what evidence is available through supported APIs and debug output. Internal APIs, if unavoidable, must be isolated and version-gated.
 - **Rust CLI and analyzer:** `clap`, `serde`, bounded parsing, deterministic comparisons, portable binaries, and an engine reusable by CI and the UI.
