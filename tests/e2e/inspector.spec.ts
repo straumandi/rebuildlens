@@ -51,7 +51,10 @@ test('live Rust session and two-summary import', async ({ page }) => {
     await expect(page.getByText('Local evidence session', { exact: true })).toBeVisible();
     expect(page.url()).not.toContain('session=');
     await page.getByRole('button', { name: 'Compare builds' }).click();
-    const a = JSON.parse(await readFile('fixtures/turbo/before.json', 'utf8'));
+    const parsed: unknown = JSON.parse(await readFile('fixtures/turbo/before.json', 'utf8'));
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed))
+      throw new Error('Expected object fixture');
+    const a: Record<string, unknown> = { ...parsed };
     a.id = 'imported-before';
     await page.getByLabel('Before build').setInputFiles({
       name: 'before.json',

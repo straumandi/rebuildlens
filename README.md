@@ -119,3 +119,7 @@ The project site builds to `apps/site/dist` at `/cachewhy/` (`PAGES_BASE` overri
 - [Next.js CI build caching](https://nextjs.org/docs/app/guides/ci-build-caching)
 
 [MIT](LICENSE). Copyright © 2026 Andreas Armanious.
+
+## Contributing and engineering
+
+Start with [AGENTS.md](AGENTS.md), the [shared engineering standard](docs/engineering/STANDARD.md), and [tooling decisions](docs/engineering/TOOLING.md). Run `pnpm check`, `pnpm check:ui`, and `pnpm check:security` for the documented PR baseline. Agents submit draft PRs; Andi merges.

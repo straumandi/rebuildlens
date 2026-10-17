@@ -2,6 +2,8 @@ import { mkdtemp, mkdir, writeFile, readFile, readdir, rm } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+const checkOnly = process.argv.includes('--check');
 const root = path.resolve(import.meta.dirname, '..');
 const temp = await mkdtemp(path.join(tmpdir(), 'cachewhy-fixture-'));
 const put = async (p, s) => {
@@ -66,6 +68,8 @@ try {
         cwd: temp,
         env: { ...process.env, TURBO_TELEMETRY_DISABLED: '1' },
         stdio: ['ignore', 'pipe', 'pipe'],
+        timeout: 60_000,
+        maxBuffer: 4 * 1024 * 1024,
       },
     );
     const files = await readdir(path.join(temp, '.turbo/runs'));
@@ -109,13 +113,14 @@ try {
       })),
     };
   }
-  await mkdir(path.join(root, 'fixtures/turbo'), { recursive: true });
+  const evidenceDir = checkOnly ? path.join(temp, 'evidence') : path.join(root, 'fixtures/turbo');
+  await mkdir(evidenceDir, { recursive: true });
   for (const [name, v] of [
     ['before', before],
     ['after', after],
   ])
     await writeFile(
-      path.join(root, `fixtures/turbo/${name}.json`),
+      path.join(evidenceDir, `${name}.json`),
       JSON.stringify(redact(v), null, 2) + '\n',
     );
   const cargo = process.env.CARGO ?? 'cargo';
@@ -126,19 +131,30 @@ try {
       '--quiet',
       '--',
       'compare',
-      'fixtures/turbo/before.json',
-      'fixtures/turbo/after.json',
+      path.join(evidenceDir, 'before.json'),
+      path.join(evidenceDir, 'after.json'),
       '--json',
     ],
-    { cwd: root, env: process.env, encoding: 'utf8' },
+    { cwd: root, env: process.env, encoding: 'utf8', timeout: 60_000, maxBuffer: 4 * 1024 * 1024 },
   );
   const report = JSON.parse(output);
-  report.source = 'recorded real Turbo fixture';
-  await writeFile(
-    path.join(root, 'packages/contracts/demo.json'),
-    JSON.stringify(report, null, 2) + '\n',
-  );
-  console.log(`Recorded ${report.tasks.length} tasks from Turbo ${before.turboVersion}.`);
+  if (checkOnly) {
+    for (const rule of ['changed-input', 'upstream-link', 'reused']) {
+      assert.ok(
+        report.tasks.some((task) => task.rule === rule),
+        `Real Turbo capture must exercise ${rule}`,
+      );
+    }
+    console.log(`Verified real Turbo ${before.turboVersion} cached/changed/upstream evidence.`);
+    process.exitCode = 0;
+  } else {
+    report.source = 'recorded real Turbo fixture';
+    await writeFile(
+      path.join(root, 'packages/contracts/demo.json'),
+      JSON.stringify(report, null, 2) + '\n',
+    );
+    console.log(`Recorded ${report.tasks.length} tasks from Turbo ${before.turboVersion}.`);
+  }
 } finally {
   await rm(temp, { recursive: true, force: true });
 }
