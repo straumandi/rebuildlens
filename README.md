@@ -4,6 +4,8 @@
 
 CacheWhy is a proposed open-source diagnostic tool that compares two builds, identifies the inputs that changed, and explains how those changes affected cache reuse. Start with the question a developer already has: “Why did this task run again?”
 
+Target ecosystems include **Next.js, React, Node, and Gradle projects through tool-specific adapters**. The owner selected build/CI cache diagnostics first and runtime cache debugging later. Framework detection alone does not establish which cache can be explained.
+
 > **Status: planning.** This repository contains the product definition and implementation roadmap. There is no installable application yet. Commands and output below describe the intended interface; they are not available commands.
 
 **Publication plan:** incubate in a private repository. The owner will decide when useful functionality is ready for a public open-source release.
@@ -20,9 +22,12 @@ CacheWhy should turn that investigation into an explanation supported by inspect
 
 ```sh
 # Proposed interface — not implemented
-cachewhy record --name before -- ./gradlew assemble --build-cache
-cachewhy record --name after -- ./gradlew assemble --build-cache
+cachewhy record --name before -- pnpm turbo run build --summarize
+cachewhy record --name after -- pnpm turbo run build --summarize
 cachewhy compare before after --open
+# Separate proposed adapters; each has its own evidence limits
+cachewhy record --adapter next-build --name next-build -- pnpm build
+cachewhy record --adapter gradle --name gradle-build -- ./gradlew assemble --build-cache
 ```
 
 Illustrative finding:
@@ -40,9 +45,11 @@ The browser report adds a task comparison, input differences, dependency paths, 
 
 ## Initial audience and scope
 
-Start with Gradle JVM and Android projects that already use task-output caching. Support one explicitly tested Gradle version range before adding other build systems.
+Start by validating JavaScript/TypeScript build/CI evidence: a Turbo task-cache prototype plus a standalone Next.js feasibility track. React and Node projects participate through their actual build/task tools. Nx and Gradle remain separately gated adapters. Do not require an existing Next.js project to install Turbo to use the product.
 
-The first release covers task-output cache diagnostics. Gradle's configuration cache, dependency-download cache, and incremental up-to-date checks are distinct concepts and must be labeled separately. Results include the build command, tool versions, OS, checkout identity, and capture completeness.
+The first release covers supported build/CI cache layers. Turbo task reuse, Next.js internal build caches, CI cache restoration, Gradle task reuse, package downloads, and runtime data/page caches are distinct. Results name the observed layer, tool/version, and capture completeness; unavailable inner-layer causes remain unknown.
+
+Standalone Next.js diagnostic depth depends on supported evidence. A `.next/cache` directory does not prove reuse. Later runtime instrumentation will address stale data, cache identity, and invalidation/revalidation through a separate timeline and capability model.
 
 ## Product requirements
 
@@ -60,17 +67,19 @@ The first release covers task-output cache diagnostics. Gradle's configuration c
 
 ```mermaid
 flowchart TD
-  Build["Gradle build + capture adapter"] --> Capture["Versioned capture bundle"]
+  JS["JS task / Next.js build / CI adapters"] --> Capture["Versioned capture bundle"]
+  Gradle["Optional Gradle + Kotlin adapter"] --> Capture
   Capture --> Analyze["Rust comparison and explanation engine"]
   Analyze --> Terminal["CLI findings"]
   Analyze --> Report["Local browser / static HTML report"]
   Inspect["Optional content snapshots"] --> Capture
 ```
 
-Selected core and frontend direction: Rust + Kotlin, with React + TypeScript. The owner chose this after reviewing backend alternatives. Individual libraries and adapter integration details remain subject to implementation validation.
+Selected core and frontend direction: Rust, with React + TypeScript. Kotlin is specific to the Gradle adapter; JavaScript users do not need a JVM. Add Node helpers only where actual JavaScript tooling APIs or later runtime instrumentation require them. The owner selected these directions after reviewing alternatives.
 
 Starting stack:
 
+- **JS build/CI adapters:** ingest actual versioned tool evidence in Rust where possible, with optional Node/TypeScript helpers. Keep task-runner and inner framework caches distinct.
 - **Kotlin Gradle adapter:** operates close to task execution and Gradle metadata. First spike must establish what evidence is available through supported APIs and debug output. Internal APIs, if unavoidable, must be isolated and version-gated.
 - **Rust CLI and analyzer:** `clap`, `serde`, bounded parsing, deterministic comparisons, portable binaries, and an engine reusable by CI and the UI.
 - **React + TypeScript + Vite:** task and evidence inspection. Bundle a static build with the application; no external frontend host is required.
@@ -90,8 +99,8 @@ Durations can show observed execution cost. Claimed time savings require a compa
 
 ### 0. Validate capture feasibility
 
-- Build fixtures for a stable build, legitimate source change, generated timestamp, changed toolchain, and relocated checkout.
-- Map supported Gradle APIs and log evidence to the proposed schema.
+- Build Next.js, React, and Node task-cache fixtures plus standalone Next.js without Turbo.
+- Prototype actual Turbo summary comparison and map native Next.js build/CI evidence separately; document existing-tool overlap.
 - Document evidence that cannot be captured reliably and the supported version range.
 - **Exit criterion:** two fixture captures explain at least one real cache miss through recorded input evidence.
 
@@ -109,14 +118,15 @@ Durations can show observed execution cost. Claimed time savings require a compa
 
 ### 3. Prove correctness and usefulness
 
-- Differentially check findings against fixture ground truth and manually inspected Gradle diagnostics.
+- Differentially check findings against fixture ground truth and actual supported-tool diagnostics; validate Gradle independently for its adapter.
 - Test relocations, absent cache entries, non-cacheable tasks, parallel task execution, redaction, and malformed bundles.
 - Trial on consenting public projects and collect concrete examples of investigation time saved.
 
 ### 4. Release and expand
 
 - Publish checksummed binaries and adapter compatibility documentation.
-- Add CI artifact comparison, reproducible bug reports, and additional build adapters only after Gradle is dependable.
+- Add independently validated Nx/Gradle adapters, CI artifact comparison, and reproducible reports after the first JS adapter is dependable.
+- Later, prototype Next.js runtime instrumentation and a separate invalidation/revalidation timeline with its own correctness gate.
 
 ## Non-goals for the first release
 
@@ -129,6 +139,12 @@ Durations can show observed execution cost. Claimed time savings require a compa
 ## Existing tools and differentiation
 
 Gradle already documents cache-miss debugging and explicitly identifies Develocity Build Scan Comparison as an automated option. CacheWhy's opportunity is a focused, local, open-source comparison and explanation workflow. This is an execution and usability opportunity, not a claim that cache diagnostics have never existed.
+
+Turborepo also provides run summaries and lists existing community viewers. A summary viewer alone is insufficient differentiation. Validate that CacheWhy explains a concrete change more clearly and supports the developer's actual workflow before expanding adapters.
+
+- [Turborepo summaries and existing viewers](https://turborepo.dev/docs/reference/run)
+- [Next.js CI build cache](https://nextjs.org/docs/app/guides/ci-build-caching)
+- [Next.js application caching](https://nextjs.org/docs/app/getting-started/caching)
 
 - [Gradle: debugging build cache misses](https://docs.gradle.org/current/userguide/build_cache_debugging.html)
 - [Gradle: build cache concepts](https://docs.gradle.org/current/userguide/build_cache_concepts.html)
