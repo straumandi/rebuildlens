@@ -1,10 +1,10 @@
-# CacheWhy implementation plan
+# RebuildLens implementation plan
 
 Status: the first source preview is implemented. See [STATUS.md](STATUS.md) for shipped capabilities, validation, and limits. This document preserves the broader target design; unimplemented interfaces below remain proposed.
 
 ## 1. Product contract
 
-CacheWhy compares two recorded builds and explains why work executed instead of being reused. Every explanation must identify the changed evidence, the affected task, and the limits of what was captured.
+RebuildLens compares two recorded builds and explains why work executed instead of being reused. Every explanation must identify the changed evidence, the affected task, and the limits of what was captured.
 
 The first complete application consists of versioned build-tool adapters, a Rust CLI/comparison engine, a local browser interface, portable reports, and CI-friendly output. JavaScript/TypeScript projects, including Next.js, React, and Node applications, are an explicit target. It needs no hosted service or account.
 
@@ -50,7 +50,7 @@ Use Rust directly to ingest versioned JSON evidence when possible. Add a Node/Ty
 | Standalone Next.js build/CI | Capture version, build command/bundler, declared cache persistence/restoration evidence, and supported diagnostics | `.next/cache` presence alone cannot prove reuse or explain individual compiler decisions |
 | Gradle task cache           | Kotlin adapter and version-gated debug/event evidence                                                              | JVM/Kotlin needed only for this adapter                                                  |
 
-Turborepo's summaries provide a concrete initial evidence source, but existing viewers already exist. CacheWhy must validate an advantage in concise, actionable comparisons, evidence provenance, and workflow integration rather than ship another summary renderer.
+Turborepo's summaries provide a concrete initial evidence source, but existing viewers already exist. RebuildLens must validate an advantage in concise, actionable comparisons, evidence provenance, and workflow integration rather than ship another summary renderer.
 
 Standalone Next.js is an explicit feasibility track: users must not install Turbo merely to inspect an existing app. If supported diagnostics expose only coarse evidence, display that capability level and offer the known CI/cache checks. Do not claim the same explanations available for task-runner caches.
 
@@ -169,13 +169,13 @@ Proposed commands:
 
 ```sh
 # Intended interface; not implemented
-cachewhy record --name before -- pnpm turbo run build --summarize
-cachewhy record --name after -- pnpm turbo run build --summarize
-cachewhy compare before after --open
-cachewhy record --adapter next-build --name next-build -- pnpm build
-cachewhy record --adapter gradle --name gradle-build -- ./gradlew assemble --build-cache
-cachewhy inspect before
-cachewhy export comparison-id --format html --output report.html
+rebuildlens record --name before -- pnpm turbo run build --summarize
+rebuildlens record --name after -- pnpm turbo run build --summarize
+rebuildlens compare before after --open
+rebuildlens record --adapter next-build --name next-build -- pnpm build
+rebuildlens record --adapter gradle --name gradle-build -- ./gradlew assemble --build-cache
+rebuildlens inspect before
+rebuildlens export comparison-id --format html --output report.html
 ```
 
 Users who want to test clean-build cache reuse must request the appropriate clean/rebuild sequence themselves. Two ordinary consecutive builds may primarily show up-to-date checks; the UI should explain that distinction rather than manufacture a cache-miss investigation.
@@ -199,7 +199,7 @@ The first browser release may limit recording to CLI-issued invocations and expo
 
 Recording states: preparing, building, finalizing, complete, failed, or cancelled. Comparison states: validating, matching, analyzing, complete, incomplete, failed, or cancelled. Preserve the last completed comparison while a new one runs.
 
-Cancellation must target the invocation owned by CacheWhy. Gradle can use shared daemons; do not terminate every daemon or unrelated builds. Validate cancellation behavior per launch strategy and visibly report a build that could not be stopped promptly.
+Cancellation must target the invocation owned by RebuildLens. Gradle can use shared daemons; do not terminate every daemon or unrelated builds. Validate cancellation behavior per launch strategy and visibly report a build that could not be stopped promptly.
 
 ## 8. UI/UX design
 

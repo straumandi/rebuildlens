@@ -13,8 +13,10 @@ import {
   Command,
   ArrowRight,
 } from 'lucide-react';
-export const PRODUCT = 'CacheWhy';
-export const SLUG: string = 'cachewhy';
+export const PRODUCT = 'RebuildLens';
+export const SLUG: string = 'rebuildlens';
+// GitHub repository administration is separate from the product rename.
+const REPOSITORY_SLUG = 'cachewhy';
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
 });
@@ -193,7 +195,7 @@ export function Import<T>({ token, onImport }: { token: string; onImport: (r: T)
   const [files, setFiles] = useState<(File | undefined)[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const cache = SLUG === 'cachewhy';
+  const cache = SLUG === 'rebuildlens';
   const read = async (f: File | undefined) => {
     if (!f) throw new Error('Choose the required evidence files.');
     if (f.size > 8 * 1024 * 1024) throw new Error('Each evidence file must be at most 8 MiB.');
@@ -321,7 +323,7 @@ export function useSearch() {
   return ref;
 }
 export function Landing({ children }: { children: ReactNode }) {
-  const cache = SLUG === 'cachewhy';
+  const cache = SLUG === 'rebuildlens';
   return (
     <div className="site" id="top">
       <a className="skip" href="#explorer">
@@ -332,7 +334,7 @@ export function Landing({ children }: { children: ReactNode }) {
         <div>
           <a href="#workflow">How it works</a>
           <a href="#setup">Get started</a>
-          <a href={`https://github.com/straumandi/${SLUG}`} className="github-link">
+          <a href={`https://github.com/straumandi/${REPOSITORY_SLUG}`} className="github-link">
             GitHub <ArrowUpRight size={14} />
           </a>
           <Theme />
@@ -508,7 +510,7 @@ export function Landing({ children }: { children: ReactNode }) {
             </p>
             <a
               className="text-link"
-              href={`https://github.com/straumandi/${SLUG}/blob/main/README.md`}
+              href={`https://github.com/straumandi/${REPOSITORY_SLUG}/blob/main/README.md`}
             >
               Repository and setup guide <ArrowUpRight size={16} />
             </a>
@@ -576,7 +578,7 @@ export function Landing({ children }: { children: ReactNode }) {
       <footer>
         <Brand />
         <p>Evidence before guesses. Built to stay local.</p>
-        <a href={`https://github.com/straumandi/${SLUG}`}>
+        <a href={`https://github.com/straumandi/${REPOSITORY_SLUG}`}>
           Source on GitHub <ArrowUpRight size={14} />
         </a>
       </footer>

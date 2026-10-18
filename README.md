@@ -1,4 +1,4 @@
-![CacheWhy — Why did this build run again?](assets/banner.svg)
+![RebuildLens — Why did this build run again?](assets/banner.svg)
 
 <p align="center"><strong>Your build ran again. Find out why.</strong><br/>Compare real Turbo run summaries with a Rust CLI and a local evidence inspector.</p>
 
@@ -6,9 +6,13 @@
 
 > **Working source preview.** The CLI, comparison engine, authenticated local browser UI, exports, and matching project site are implemented. There is no published binary/npm release yet. This repository remains private during incubation; Pages is not published automatically.
 
+## Naming
+
+RebuildLens is the new product, CLI, and crate name (formerly CacheWhy). The private GitHub repository is still `straumandi/cachewhy`; repository administration is separate from this PR. Links and the default Pages base remain `/cachewhy/` until that repository is renamed. The versioned shared engineering standard retains its historical project names to preserve the identical reviewed policy across all three projects.
+
 ## The question it answers
 
-A build succeeds, but tasks run when you expected their cache to be reused. CacheWhy compares the recorded task keys, file fingerprints, outcomes, and dependency edges, then gives you an explanation you can inspect.
+A build succeeds, but tasks run when you expected their cache to be reused. RebuildLens compares the recorded task keys, file fingerprints, outcomes, and dependency edges, then gives you an explanation you can inspect.
 
 The bundled example is generated from **three actual Turbo 2.10.13 builds**: an initial build, an unchanged cached build, and a build after editing a shared source file. Two unaffected tasks reuse cache; the shared build/test record changed inputs; the web tasks link to changed upstream hashes.
 
@@ -42,7 +46,7 @@ pnpm turbo run build --summarize
 pnpm turbo run build --summarize
 # Save this run summary as after.json.
 
-# Back in the CacheWhy checkout
+# Back in the RebuildLens checkout
 cargo run -- compare before.json after.json
 cargo run -- compare before.json after.json --open
 cargo run -- compare before.json after.json --json
@@ -55,9 +59,7 @@ The CLI honors `NO_COLOR`, emits plain output when piped, and uses exit code **0
 
 ## Inspector
 
-![Actual light-theme browser capture](assets/app-light.png)
-
-[Dark theme](assets/app-dark.png) · [Mobile](assets/app-mobile.png) · [Project site](assets/site-desktop.png)
+The interactive source preview is available through `cargo run -- demo`; the matching project site runs through `pnpm dev:site`. Previous-brand screenshots have been removed; fresh captures should accompany the next reviewed UI update.
 
 Search tasks with Ctrl/Cmd+K, filter executions or changed inputs, inspect a finding, compare fingerprints, follow dependencies, and review exports. The app uses warm neutral surfaces and a copper accent, with coordinated light/dark themes. Explanations lead; raw evidence stays one click away.
 

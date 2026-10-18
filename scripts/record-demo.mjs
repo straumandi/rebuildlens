@@ -5,24 +5,24 @@ import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 const checkOnly = process.argv.includes('--check');
 const root = path.resolve(import.meta.dirname, '..');
-const temp = await mkdtemp(path.join(tmpdir(), 'cachewhy-fixture-'));
+const temp = await mkdtemp(path.join(tmpdir(), 'rebuildlens-fixture-'));
 const put = async (p, s) => {
   await mkdir(path.dirname(path.join(temp, p)), { recursive: true });
   await writeFile(path.join(temp, p), typeof s === 'string' ? s : JSON.stringify(s, null, 2));
 };
 try {
   await put('package.json', {
-    name: 'cachewhy-fixture',
+    name: 'rebuildlens-fixture',
     private: true,
     packageManager: 'npm@10.9.2',
     workspaces: ['packages/*'],
   });
   await put('package-lock.json', {
-    name: 'cachewhy-fixture',
+    name: 'rebuildlens-fixture',
     lockfileVersion: 3,
     requires: true,
     packages: {
-      '': { name: 'cachewhy-fixture', workspaces: ['packages/*'] },
+      '': { name: 'rebuildlens-fixture', workspaces: ['packages/*'] },
       'packages/shared': { name: '@fixture/shared', version: '1.0.0' },
       'packages/web': {
         name: '@fixture/web',

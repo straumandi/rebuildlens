@@ -286,7 +286,7 @@ pub fn analyze(value: Value) -> Result<Report> {
     tasks.sort_by_key(|t| (t.rule == "reused", t.changes.is_empty(), t.id.clone()));
     Ok(Report {
         schema_version: 1,
-        product: "CacheWhy".into(),
+        product: "RebuildLens".into(),
         source: "imported Turbo summaries".into(),
         before: run(&value["before"]),
         after: run(&value["after"]),

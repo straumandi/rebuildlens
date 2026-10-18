@@ -8,7 +8,7 @@ use std::path::PathBuf;
 #[command(
     version,
     about = "Find out why your build rebuilt.",
-    after_help = "Start: cachewhy demo\nSource preview: pnpm install && pnpm build:web\nImports actual Turbo summaries. Does not execute imported commands."
+    after_help = "Start: rebuildlens demo\nSource preview: pnpm install && pnpm build:web\nImports actual Turbo summaries. Does not execute imported commands."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -49,7 +49,7 @@ async fn main() -> std::process::ExitCode {
         Ok(code) => std::process::ExitCode::from(code),
         Err(e) => {
             eprintln!(
-                "\n  CacheWhy couldn't compare these builds.\n\n  {}\n",
+                "\n  RebuildLens couldn't compare these builds.\n\n  {}\n",
                 safe(&format!("{e:#}"))
             );
             std::process::ExitCode::from(2)
@@ -105,7 +105,7 @@ fn render(r: &model::Report) {
     let accent = if color { "\x1b[38;5;215m" } else { "" };
     let reset = if color { "\x1b[0m" } else { "" };
     println!(
-        "\n  {accent}◈ CacheWhy{reset} · task cache comparison\n\n  {} → {}\n",
+        "\n  {accent}◈ RebuildLens{reset} · task cache comparison\n\n  {} → {}\n",
         safe(&r.before.id),
         safe(&r.after.id)
     );

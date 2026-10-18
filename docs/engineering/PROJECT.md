@@ -1,4 +1,4 @@
-# CacheWhy engineering profile
+# RebuildLens engineering profile
 
 The initial product is an evidence-only Turbo summary comparison. A future recorder/runtime cache adapter expands the trust and measurement boundary and requires its own decision and test matrix. Imported commands never execute.
 

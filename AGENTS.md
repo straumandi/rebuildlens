@@ -51,7 +51,7 @@ Shared standard: 1.0.0. Tooling decisions: docs/engineering/TOOLING.md.
 - Turn recurring defects into a targeted test, lint, contract, or runbook improvement in the same or a linked follow-up PR.
 - Keep this file short; put detailed policy and decisions in linked repository documents.
 
-## CacheWhy invariants
+## RebuildLens invariants
 - Distinguish task caches, inner framework caches, CI restoration, dependency downloads, and runtime caches.
 - Actual-run evidence and dry-run plans are not interchangeable.
 - A changed fingerprint is not changed source text; a dependency edge is not proof of changed output bytes.

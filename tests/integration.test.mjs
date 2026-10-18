@@ -4,7 +4,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { readFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
-const bin = path.resolve('target/debug/cachewhy');
+const bin = path.resolve('target/debug/rebuildlens');
 async function session() {
   const child = spawn(bin, ['demo', '--no-browser'], { stdio: ['ignore', 'pipe', 'pipe'] });
   let output = '';
@@ -72,7 +72,7 @@ test('authenticated local API analyzes evidence and rejects cross-origin imports
     const current = await fetch(origin + '/api/report', { headers });
     assert.equal(current.status, 200);
     const report = await current.json();
-    assert.equal(report.product, 'CacheWhy');
+    assert.equal(report.product, 'RebuildLens');
     assert.ok(!JSON.stringify(report).includes(s.url.hash.slice(9)));
     assert.match(current.headers.get('content-security-policy'), /frame-ancestors 'none'/);
     const payload = {
@@ -114,7 +114,7 @@ test('authenticated local API analyzes evidence and rejects cross-origin imports
   }
 });
 test('portable export escapes imported markup and refuses accidental overwrite', async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), 'cachewhy-test-'));
+  const dir = await mkdtemp(path.join(tmpdir(), 'rebuildlens-test-'));
   try {
     const a = JSON.parse(await readFile('fixtures/turbo/before.json', 'utf8'));
     const b = JSON.parse(await readFile('fixtures/turbo/after.json', 'utf8'));

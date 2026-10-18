@@ -1,4 +1,4 @@
-# Contributing to CacheWhy
+# Contributing to RebuildLens
 
 Start with the source setup in the README. Keep the repository private during incubation. Do not enable Pages publication or add telemetry without the owner's decision.
 
