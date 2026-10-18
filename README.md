@@ -8,7 +8,7 @@
 
 ## Naming
 
-RebuildLens is the new product, CLI, and crate name (formerly CacheWhy). The private GitHub repository is still `straumandi/cachewhy`; repository administration is separate from this PR. Links and the default Pages base remain `/cachewhy/` until that repository is renamed. The versioned shared engineering standard retains its historical project names to preserve the identical reviewed policy across all three projects.
+RebuildLens is the new product, CLI, and crate name (formerly CacheWhy). The owner renamed the private GitHub repository to `straumandi/rebuildlens`. Repository links and the default Pages base now use `/rebuildlens/`. The versioned shared engineering standard retains its historical project names to preserve the identical reviewed policy across all three projects.
 
 ## The question it answers
 
@@ -112,7 +112,7 @@ pnpm dev:site
 
 The fixture generator builds in a temporary directory, uses only its own local Turbo cache, and removes that temporary directory afterward. It does not modify a user's project or clean their caches.
 
-The project site builds to `apps/site/dist` at `/cachewhy/` (`PAGES_BASE` overrides it). Publication is a separate manual action: see [publishing](docs/PUBLISHING.md). See [design](docs/DESIGN.md), [current status](docs/STATUS.md), and [the full target plan](docs/IMPLEMENTATION_PLAN.md).
+The project site builds to `apps/site/dist` at `/rebuildlens/` (`PAGES_BASE` overrides it). Publication is a separate manual action: see [publishing](docs/PUBLISHING.md). See [design](docs/DESIGN.md), [current status](docs/STATUS.md), and [the full target plan](docs/IMPLEMENTATION_PLAN.md).
 
 ## References and license
 

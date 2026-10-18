@@ -37,7 +37,7 @@ export default defineConfig({
     },
     {
       command: 'pnpm dev:site --port 5174 --strictPort',
-      url: 'http://127.0.0.1:5174/cachewhy/',
+      url: 'http://127.0.0.1:5174/rebuildlens/',
       reuseExistingServer: !process.env.CI,
     },
   ],

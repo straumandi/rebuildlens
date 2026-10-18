@@ -74,7 +74,7 @@ test('live Rust session and two-summary import', async ({ page }) => {
 });
 test('site explorer, accessibility and mobile', async ({ page }) => {
   if (process.env.PREVIEW_DIR) await mkdir(process.env.PREVIEW_DIR, { recursive: true });
-  await page.goto('http://127.0.0.1:5174/cachewhy/');
+  await page.goto('http://127.0.0.1:5174/rebuildlens/');
   await expect(
     page.getByRole('heading', { name: 'Your build ran again. Find out why.' }),
   ).toBeVisible();
