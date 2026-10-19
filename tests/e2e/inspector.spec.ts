@@ -92,3 +92,58 @@ test('site explorer, accessibility and mobile', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: preview('site-mobile.png'), fullPage: true });
 });
+async function smallestVisibleFontSize(page: import('@playwright/test').Page) {
+  return page.evaluate(() => {
+    let min = Infinity;
+    for (const el of document.querySelectorAll<HTMLElement>('body *')) {
+      const hasText = [...el.childNodes].some(
+        (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
+      );
+      if (!hasText || el.getClientRects().length === 0) continue;
+      const style = getComputedStyle(el);
+      if (style.visibility === 'hidden' || el.closest('.sr-only,[aria-hidden="true"]')) continue;
+      min = Math.min(min, parseFloat(style.fontSize));
+    }
+    return min;
+  });
+}
+test('accessibility baseline: text floor, keyboard tabs and plurals', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Declared file inputs changed.' })).toBeVisible();
+  expect(await smallestVisibleFontSize(page)).toBeGreaterThanOrEqual(12);
+  await expect(page.getByText('1 evidence difference', { exact: true }).first()).toBeVisible();
+  const first = page.getByRole('tab', { name: /Differences/ });
+  const last = page.getByRole('tab', { name: 'Evidence & limits' });
+  await expect(last).toHaveAttribute('tabindex', '-1');
+  await first.focus();
+  await page.keyboard.press('End');
+  await expect(last).toBeFocused();
+  await expect(last).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Home');
+  await expect(first).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(last).toBeFocused();
+});
+test('theme follows the system and survives blocked storage', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new DOMException('Blocked', 'SecurityError');
+      },
+    });
+  });
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('button', { name: 'Switch to light theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.getByRole('heading', { name: 'Declared file inputs changed.' })).toBeVisible();
+});
+test('site keeps one heading outline and the text floor', async ({ page }) => {
+  await page.goto('http://127.0.0.1:5174/rebuildlens/');
+  await expect(page.locator('h1')).toHaveCount(1);
+  await expect(
+    page.getByRole('heading', { level: 3, name: 'What changed between builds?' }),
+  ).toBeVisible();
+  expect(await smallestVisibleFontSize(page)).toBeGreaterThanOrEqual(12);
+});
