@@ -1,3 +1,4 @@
+import { CreatorCredit } from './CreatorCredit';
 import { useState, useEffect } from 'react';
 import {
   Search,
@@ -385,6 +386,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
             Local analysis · no telemetry
           </span>
           <span>Fingerprints are evidence. They are not file content.</span>
+          {!embedded && <CreatorCredit />}
         </div>
       </Workspace>
     </div>
