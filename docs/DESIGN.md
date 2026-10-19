@@ -4,7 +4,7 @@ A precise investigation workspace with ink typography, pale slate surfaces, and 
 
 ## Identity
 
-The original mark in `assets/logo.svg` combines a rebuild loop, two evidence lines, and a magnifying-lens handle. The same asset powers application/site navigation and the Vite-built favicon. The README banner carries its geometry and palette. Keep the mark static and recognizable at small sizes; no remote image or font requests are required.
+The original mark in `assets/logo.svg` uses two interlocking diagonal facets: a split frame suggesting two build states and the space between them. The same asset powers application/site navigation and the Vite-built favicon. The README banner carries its geometry and palette. `assets/brand-preview.webp` shows light/dark and small-size renderings. Keep the mark static and recognizable at small sizes; no remote image or font requests are required.
 
 ## Application
 

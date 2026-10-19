@@ -4,7 +4,7 @@ Owner request: redesign RebuildLens and create a new logo. Scope: the React insp
 
 ## Direction and choices
 
-A precise investigation workspace: pale slate surfaces, ink typography, electric blue for navigation and findings, restrained amber for executed tasks and green for observed reuse. The new mark combines a rebuild loop, evidence lines, and a lens handle. Deliver it as a small original SVG so it stays crisp in navigation, the README and browser tabs. No raster generation, remote font/icon requests, or dependencies are needed.
+A precise investigation workspace: pale slate surfaces, ink typography, electric blue for navigation and findings, restrained amber for executed tasks and green for observed reuse. The mark uses two bold interlocking facets with a diagonal negative-space channel, suggesting two build states being compared. Deliver it as a small original SVG so it stays crisp in navigation, the README and browser tabs. No raster generation, remote font/icon requests, or dependencies are needed.
 
 Continue with React/TypeScript and Vite: this is a presentation and interaction change, and the existing stack already handles the local Rust-backed inspector. Feature-oriented Landing.tsx separates the product page from shared controls. Replace the inherited mixed-product stylesheet with focused RebuildLens tokens and component rules. No backend, contract or dependency changes.
 
@@ -29,3 +29,5 @@ Verification results and any limitations are recorded in the PR after browser re
 Formatting, TypeScript, scoped frontend lint, and both production builds passed locally. Seven isolated browser journeys cover the recorded workflow/export/dependencies, site explorer, accessibility baseline, system/blocked-storage themes, heading outline/text floor, creator credit/reduced motion, and a 12-case screen-size/theme/app-site matrix. The matrix runs axe audits at 360px, 768px and 1280px in both themes and verifies no page overflow, loaded logos and unclipped evidence tabs.
 
 Browser captures in `assets/inspector-preview.webp` and `assets/site-preview.webp` are losslessly encoded from the running application. Local Chromium needs isolated test invocations in this container; CI uses the repository's unchanged standard Playwright browser. The full Rust-backed session/import journey, integration/adapter tests and security baseline run in current-head CI; they were not claimed as local passes. No CI gates were weakened, and no dependencies or trust boundaries changed.
+
+Owner refinement: replace the initial loop-and-lens mark with the split-frame identity. The shared creator heart now uses saturated red in both themes. Update SVG banner, favicon, README captures and color/fill regression checks together.

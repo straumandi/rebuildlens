@@ -1,7 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="440" viewBox="0 0 1280 440" role="img" aria-label="RebuildLens — Your build ran again. Find out why.">
 <defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#151d32"/><stop offset="1" stop-color="#202a48"/></linearGradient><radialGradient id="halo"><stop stop-color="#5369f8" stop-opacity=".2"/><stop offset="1" stop-color="#5369f8" stop-opacity="0"/></radialGradient></defs>
 <rect width="1280" height="440" rx="20" fill="url(#bg)"/><ellipse cx="990" cy="230" rx="330" ry="270" fill="url(#halo)"/>
-<g transform="translate(64 55)"><rect width="48" height="48" rx="14" fill="#5369f8"/><path d="M30.5 13A12 12 0 1 0 34 28M24 12h7v7M31.5 31.5l6 6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 22h10M17 27h6" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></g>
+<g transform="translate(61 50) scale(.85)">
+  <defs>
+    <linearGradient id="frame-a" x1="9" y1="43" x2="42" y2="7" gradientUnits="userSpaceOnUse"><stop stop-color="#3e50e8"/><stop offset="1" stop-color="#7488ff"/></linearGradient>
+    <linearGradient id="frame-b" x1="23" y1="57" x2="56" y2="21" gradientUnits="userSpaceOnUse"><stop stop-color="#5369f8"/><stop offset="1" stop-color="#a2b2ff"/></linearGradient>
+  </defs>
+  <path d="M27 5 5 27v17h17V31l19-19-7-7h-7Z" fill="url(#frame-a)"/>
+  <path d="m37 59 22-22V20H42v13L23 52l7 7h7Z" fill="url(#frame-b)"/>
+</g>
 <text x="128" y="88" font-family="system-ui,sans-serif" font-size="26" font-weight="650" fill="#f0f3ff">Rebuild<tspan fill="#acb8ff">Lens</tspan></text>
 <text x="64" y="194" font-family="system-ui,sans-serif" font-size="52" font-weight="650" letter-spacing="-2" fill="#f0f3ff">Your build ran again.</text><text x="64" y="257" font-family="system-ui,sans-serif" font-size="52" font-weight="650" letter-spacing="-2" fill="#acb8ff">Find out why.</text>
 <text x="67" y="309" font-family="system-ui,sans-serif" font-size="17" fill="#b2bfdc">Two builds. One clear explanation. Evidence you can follow.</text><text x="67" y="378" font-family="monospace" font-size="13" letter-spacing="2" fill="#afbddf">RUST CORE  /  LOCAL INSPECTOR  /  NO ACCOUNT</text>
