@@ -12,6 +12,7 @@ import {
   Info,
   FolderOpen,
   ArrowDownRight,
+  ScanLine,
 } from 'lucide-react';
 import sample from '../contracts/demo.json';
 import type { Report, Task } from '../contracts';
@@ -85,7 +86,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
               BUILD INVESTIGATION <span>/</span> TURBO TASK CACHE
             </div>
             <Heading level={level(1)}>What changed between builds?</Heading>
-            <p>Start with the task. Follow the evidence.</p>
+            <p>Every rebuild has a story. Follow the evidence.</p>
           </div>
           <Badge tone="accent">Turborepo {report.after.version}</Badge>
         </div>
@@ -101,13 +102,17 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
         )}
         <div className="run-pair">
           <div>
-            <small>BEFORE</small>
+            <small>
+              <span className="run-step">01</span> BEFORE BUILD
+            </small>
             <code title={report.before.id}>{report.before.id.slice(0, 18)}</code>
             <span>{duration(report.before.durationMs)} wall time</span>
           </div>
           <ArrowRight size={20} />
           <div>
-            <small>AFTER</small>
+            <small>
+              <span className="run-step">02</span> AFTER BUILD
+            </small>
             <code title={report.after.id}>{report.after.id.slice(0, 18)}</code>
             <span>{duration(report.after.durationMs)} wall time</span>
           </div>
@@ -178,6 +183,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                 <button
                   className={'task-item ' + (task?.id === t.id ? 'selected' : '')}
                   key={t.id}
+                  aria-pressed={task?.id === t.id}
                   onClick={() => setSelected(t.id)}
                 >
                   <span className="task-item-top">
@@ -224,7 +230,9 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
             <section className="task-detail" aria-label="Selected task">
               <div className="detail-heading">
                 <div>
-                  <span className="eyebrow">SELECTED TASK</span>
+                  <span className="eyebrow">
+                    <ScanLine size={13} /> TASK INVESTIGATION
+                  </span>
                   <Heading level={level(2)}>{task.id}</Heading>
                 </div>
                 <Copy
@@ -267,6 +275,10 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                   <p>{task.nextStep}</p>
                 </details>
               </article>
+              <div className="evidence-heading">
+                <span className="eyebrow">THE EVIDENCE TRAIL</span>
+                <Badge>Read only</Badge>
+              </div>
               <div className="tabs" role="tablist" aria-label="Task evidence">
                 {(
                   [

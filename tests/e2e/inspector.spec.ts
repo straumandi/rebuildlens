@@ -181,3 +181,69 @@ test('creator attribution is accessible on app and site with reduced motion', as
     }
   }
 });
+
+test('redesign keeps navigation and evidence readable across screen sizes', async ({ page }) => {
+  // Twelve page/theme/viewport combinations each include an axe audit.
+  test.setTimeout(60000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    for (const width of [360, 768, 1280]) {
+      await page.setViewportSize({ width, height: 1000 });
+      for (const url of ['http://127.0.0.1:5173/', 'http://127.0.0.1:5174/rebuildlens/']) {
+        await page.goto(url);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
+        const logo = page.locator('.brand .mark').first();
+        await expect(logo).toBeVisible();
+        expect(
+          await logo.evaluate(
+            (el) => el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0,
+          ),
+        ).toBe(true);
+        const overflow = await page.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>('body *')]
+            .filter((el) => {
+              const box = el.getBoundingClientRect();
+              return (
+                box.width > 0 &&
+                (box.right > innerWidth + 1 || box.left < -1) &&
+                !el.closest('.sr-only,.skip')
+              );
+            })
+            .map((el) => ({
+              element: el.tagName,
+              className: el.className,
+              width: el.getBoundingClientRect().width,
+            })),
+        );
+        expect(overflow, `${colorScheme} ${width}px ${url}`).toEqual([]);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+          `${colorScheme} ${width}px ${url}: page width`,
+        ).toBeLessThanOrEqual(width);
+        for (const tab of await page.getByRole('tab').all()) {
+          await tab.scrollIntoViewIfNeeded();
+          const fits = await tab.evaluate((el) => {
+            const box = el.getBoundingClientRect();
+            const detail = el.closest('.task-detail')!.getBoundingClientRect();
+            return (
+              box.left >= detail.left &&
+              box.right <= detail.right &&
+              el.scrollWidth <= el.clientWidth + 1
+            );
+          });
+          expect(fits, `${colorScheme} ${width}px ${url}: ${await tab.textContent()}`).toBe(true);
+        }
+        await audit(page);
+        if (url.includes('5174')) {
+          await page.goto(url);
+          await page.screenshot({
+            path: preview(`redesign-site-${colorScheme}-${width}.png`),
+            fullPage: true,
+          });
+          await page.screenshot({ path: preview(`redesign-hero-${colorScheme}-${width}.png`) });
+        }
+      }
+    }
+  }
+});

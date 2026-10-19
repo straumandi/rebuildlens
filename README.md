@@ -59,9 +59,18 @@ The CLI honors `NO_COLOR`, emits plain output when piped, and uses exit code **0
 
 ## Inspector
 
-The interactive source preview is available through `cargo run -- demo`; the matching project site runs through `pnpm dev:site`. Previous-brand screenshots have been removed; fresh captures should accompany the next reviewed UI update.
+The interactive source preview is available through `cargo run -- demo`; the matching project site runs through `pnpm dev:site`. The app and project site share a blue loop-and-lens identity, with matching light and dark themes. The original vector logo is available in [assets/logo.svg](assets/logo.svg).
 
-Search tasks with Ctrl/Cmd+K, filter executions or changed inputs, inspect a finding, compare fingerprints, follow dependencies, and review exports. The app uses warm neutral surfaces and a copper accent, with coordinated light/dark themes. Explanations lead; raw evidence stays one click away.
+Search tasks with Ctrl/Cmd+K, filter executions or changed inputs, inspect a finding, compare fingerprints, follow dependencies, and review exports. The workspace uses slate surfaces, ink typography, and an electric-blue accent. Build pairs and task outcomes lead into a focused finding, followed by its evidence trail. Search, selected-task feedback, and narrow-screen layouts keep the investigation usable on smaller screens. Explanations lead; raw evidence stays one click away.
+
+![RebuildLens inspector in dark mode with a selected task, finding, and evidence trail](assets/inspector-preview.webp)
+
+<details>
+<summary>See the matching project site</summary>
+
+![RebuildLens project site with the new loop-and-lens identity and recorded evidence preview](assets/site-preview.webp)
+
+</details>
 
 ## Support boundaries
 
