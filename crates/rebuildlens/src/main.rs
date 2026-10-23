@@ -1,4 +1,5 @@
 mod api;
+mod assets;
 mod model;
 mod server;
 include!("common.rs");
@@ -9,7 +10,7 @@ use std::path::PathBuf;
 #[command(
     version,
     about = "Find out why your build rebuilt.",
-    after_help = "Start: rebuildlens demo\nSource preview: pnpm install && pnpm build:web\nImports actual Turbo summaries. Does not execute imported commands."
+    after_help = "Start: rebuildlens demo\nCompare: rebuildlens compare before.json after.json (actual Turbo 2.x run summaries)\nDoes not execute imported commands."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -73,9 +74,8 @@ async fn run(cli: Cli) -> Result<u8> {
             Ok(0)
         }
         Commands::Demo { no_browser, port } => {
-            let r: model::Report = serde_json::from_value(read(
-                &server::workspace().join("packages/contracts/demo.json"),
-            )?)?;
+            let r: model::Report =
+                serde_json::from_value(read(&assets::Assets::locate()?.sample)?)?;
             server::serve(r, port, no_browser).await?;
             Ok(0)
         }

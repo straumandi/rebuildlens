@@ -28,6 +28,20 @@ A miss can be correct. Fingerprints do not reveal changed source text or establi
 
 ## Get started
 
+### From a release archive
+
+Archives for **macOS on Apple Silicon** and **Linux x64** contain the binary, the browser UI and a recorded real-build example, and need nothing else installed. Verify the checksum before extracting:
+
+```sh
+shasum -a 256 -c rebuildlens-<version>-aarch64-apple-darwin.SHA256SUMS
+tar -xzf rebuildlens-<version>-aarch64-apple-darwin.tar.gz
+./rebuildlens-<version>-aarch64-apple-darwin/bin/rebuildlens demo
+```
+
+Uninstall by deleting the extracted directory. See [releasing](docs/RELEASING.md) for the layout, inventory and verification details.
+
+### From a checkout
+
 Requires Rust stable, Node 22.16+, and pnpm. Tested locally on Linux x64 with Node 24.19 and Turbo 2.10.13.
 
 ```sh
@@ -78,7 +92,7 @@ Search tasks with Ctrl/Cmd+K, filter executions or changed inputs, inspect a fin
 
 The first adapter accepts **Turbo 2.x, summary schema 1**, with actual cache status and execution metadata. The regression fixture verifies **2.10.13**; other 2.x versions require compatibility validation. Dry-run plans and mismatched Turbo versions are rejected. Missing input maps remain visible.
 
-React, Next.js, and Node projects can participate through their Turbo task cache. This does **not** observe inner Next.js compiler caches, route/data caches, package downloads, CI cache restoration, or remote cache storage. Standalone Next.js, Nx, Gradle/Kotlin, runtime diagnostics, automatic recording, and packaged releases remain future work. Existing Turbo summary viewers overlap with part of this workflow; the focus here is a short comparison and evidence-linked explanations.
+React, Next.js, and Node projects can participate through their Turbo task cache. This does **not** observe inner Next.js compiler caches, route/data caches, package downloads, CI cache restoration, or remote cache storage. Standalone Next.js, Nx, Gradle/Kotlin, runtime diagnostics, and automatic recording remain future work. Release archives are built and smoke-tested, but none has been published. Existing Turbo summary viewers overlap with part of this workflow; the focus here is a short comparison and evidence-linked explanations.
 
 ## Local by design
 
