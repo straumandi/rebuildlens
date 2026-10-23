@@ -4,14 +4,24 @@ import { spawn, spawnSync } from 'node:child_process';
 import { readFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
-const bin = path.resolve('target/debug/cachewhy');
+import { validateApiError, validateReport } from '../packages/contracts/generated/validators.js';
+// Every real response must satisfy the generated browser contract before the UI may use it.
+const valid = (validator, body) => {
+  assert.ok(validator(body), JSON.stringify(validator.errors));
+  return body;
+};
+const bin = path.resolve('target/debug/rebuildlens');
 async function session() {
   const child = spawn(bin, ['demo', '--no-browser'], { stdio: ['ignore', 'pipe', 'pipe'] });
   let output = '';
+  let errors = '';
+  child.stderr.on('data', (data) => {
+    errors = (errors + data).slice(-16384);
+  });
   const url = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       child.kill('SIGINT');
-      reject(new Error('Session did not start'));
+      reject(new Error(`Session did not start: ${errors}`));
     }, 15000);
     child.stdout.on('data', (data) => {
       output += data;
@@ -24,7 +34,7 @@ async function session() {
     child.on('error', reject);
     child.on('exit', (code) => {
       clearTimeout(timer);
-      reject(new Error(`Session stopped (${code}): ${output}`));
+      reject(new Error(`Session stopped (${code}): ${output}\n${errors}`));
     });
   });
   return {
@@ -42,7 +52,9 @@ test('authenticated local API analyzes evidence and rejects cross-origin imports
   const origin = s.url.origin;
   const headers = { Authorization: `Bearer ${s.url.hash.slice(9)}` };
   try {
-    assert.equal((await fetch(origin + '/api/report')).status, 401);
+    const unauthorized = await fetch(origin + '/api/report');
+    assert.equal(unauthorized.status, 401);
+    valid(validateApiError, await unauthorized.json());
     assert.equal(
       (
         await fetch(origin + '/api/report', {
@@ -67,8 +79,8 @@ test('authenticated local API analyzes evidence and rejects cross-origin imports
     assert.equal(invalidHost, 403);
     const current = await fetch(origin + '/api/report', { headers });
     assert.equal(current.status, 200);
-    const report = await current.json();
-    assert.equal(report.product, 'CacheWhy');
+    const report = valid(validateReport, await current.json());
+    assert.equal(report.product, 'RebuildLens');
     assert.ok(!JSON.stringify(report).includes(s.url.hash.slice(9)));
     assert.match(current.headers.get('content-security-policy'), /frame-ancestors 'none'/);
     const payload = {
@@ -81,20 +93,17 @@ test('authenticated local API analyzes evidence and rejects cross-origin imports
       body: JSON.stringify(payload),
     });
     assert.equal(comparison.status, 200);
-    const analyzed = await comparison.json();
+    const analyzed = valid(validateReport, await comparison.json());
     assert.ok(analyzed.tasks.some((t) => t.rule === 'changed-input'));
     assert.ok(analyzed.tasks.some((t) => t.rule === 'upstream-link'));
     assert.ok(analyzed.tasks.some((t) => t.rule === 'reused'));
-    assert.equal(
-      (
-        await fetch(origin + '/api/compare', {
-          method: 'POST',
-          headers: { ...headers, 'Content-Type': 'application/json' },
-          body: '{}',
-        })
-      ).status,
-      422,
-    );
+    const rejected = await fetch(origin + '/api/compare', {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(rejected.status, 422);
+    assert.match(valid(validateApiError, await rejected.json()).error, /Turbo summary schema/);
     assert.equal(
       (
         await fetch(origin + '/api/compare', {
@@ -110,7 +119,7 @@ test('authenticated local API analyzes evidence and rejects cross-origin imports
   }
 });
 test('portable export escapes imported markup and refuses accidental overwrite', async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), 'cachewhy-test-'));
+  const dir = await mkdtemp(path.join(tmpdir(), 'rebuildlens-test-'));
   try {
     const a = JSON.parse(await readFile('fixtures/turbo/before.json', 'utf8'));
     const b = JSON.parse(await readFile('fixtures/turbo/after.json', 'utf8'));

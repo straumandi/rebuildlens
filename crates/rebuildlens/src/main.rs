@@ -1,3 +1,4 @@
+mod api;
 mod model;
 mod server;
 include!("common.rs");
@@ -8,7 +9,7 @@ use std::path::PathBuf;
 #[command(
     version,
     about = "Find out why your build rebuilt.",
-    after_help = "Start: cachewhy demo\nSource preview: pnpm install && pnpm build:web\nImports actual Turbo summaries. Does not execute imported commands."
+    after_help = "Start: rebuildlens demo\nSource preview: pnpm install && pnpm build:web\nImports actual Turbo summaries. Does not execute imported commands."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -40,8 +41,12 @@ enum Commands {
         #[arg(long, default_value_t = 0)]
         port: u16,
     },
-    /// Emit the versioned report JSON Schema
-    Schema,
+    /// Emit a versioned JSON Schema for frontend and tooling contracts
+    Schema {
+        /// `report` is the portable report format; `api` covers local API payloads
+        #[arg(long, default_value = "report", value_parser = ["report", "api"])]
+        contract: String,
+    },
 }
 #[tokio::main]
 async fn main() -> std::process::ExitCode {
@@ -49,7 +54,7 @@ async fn main() -> std::process::ExitCode {
         Ok(code) => std::process::ExitCode::from(code),
         Err(e) => {
             eprintln!(
-                "\n  CacheWhy couldn't compare these builds.\n\n  {}\n",
+                "\n  RebuildLens couldn't compare these builds.\n\n  {}\n",
                 safe(&format!("{e:#}"))
             );
             std::process::ExitCode::from(2)
@@ -58,11 +63,13 @@ async fn main() -> std::process::ExitCode {
 }
 async fn run(cli: Cli) -> Result<u8> {
     match cli.command {
-        Commands::Schema => {
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&schemars::schema_for!(model::Report))?
-            );
+        Commands::Schema { contract } => {
+            let schema = if contract == "api" {
+                schemars::schema_for!(api::ApiContract)
+            } else {
+                schemars::schema_for!(model::Report)
+            };
+            println!("{}", serde_json::to_string_pretty(&schema)?);
             Ok(0)
         }
         Commands::Demo { no_browser, port } => {
@@ -105,7 +112,7 @@ fn render(r: &model::Report) {
     let accent = if color { "\x1b[38;5;215m" } else { "" };
     let reset = if color { "\x1b[0m" } else { "" };
     println!(
-        "\n  {accent}◈ CacheWhy{reset} · task cache comparison\n\n  {} → {}\n",
+        "\n  {accent}◈ RebuildLens{reset} · task cache comparison\n\n  {} → {}\n",
         safe(&r.before.id),
         safe(&r.after.id)
     );
@@ -113,8 +120,8 @@ fn render(r: &model::Report) {
         println!(
             "  {:<32} {} → {}\n  {}\n",
             safe(&t.id),
-            safe(&t.before_status),
-            safe(&t.after_status),
+            t.before_status.as_str(),
+            t.after_status.as_str(),
             t.title
         );
         for d in &t.changes {

@@ -1,53 +1,156 @@
 use anyhow::{Context, Result, ensure};
-use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    borrow::Cow,
+    collections::{BTreeMap, BTreeSet},
+};
+
+/// Report format version. Readers must reject any other value instead of guessing a shape.
+pub const REPORT_SCHEMA_VERSION: u32 = 1;
+
+/// Serializes as the literal report version and refuses every other version when read.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ReportVersion;
+impl Serialize for ReportVersion {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_u32(REPORT_SCHEMA_VERSION)
+    }
+}
+impl<'de> Deserialize<'de> for ReportVersion {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let version = u32::deserialize(deserializer)?;
+        if version == REPORT_SCHEMA_VERSION {
+            Ok(Self)
+        } else {
+            Err(serde::de::Error::custom(format!(
+                "unsupported report schema version {version}; this build reads version {REPORT_SCHEMA_VERSION}"
+            )))
+        }
+    }
+}
+impl JsonSchema for ReportVersion {
+    fn inline_schema() -> bool {
+        true
+    }
+    fn schema_name() -> Cow<'static, str> {
+        "ReportVersion".into()
+    }
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        json_schema!({ "type": "integer", "const": REPORT_SCHEMA_VERSION })
+    }
+}
+
+/// Task outcome in one build. `UNAVAILABLE` means the task is absent from that build;
+/// `UNKNOWN` means Turbo reported a cache status this adapter does not interpret.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum CacheStatus {
+    Hit,
+    Miss,
+    Failed,
+    Unavailable,
+    Unknown,
+}
+impl CacheStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Hit => "HIT",
+            Self::Miss => "MISS",
+            Self::Failed => "FAILED",
+            Self::Unavailable => "UNAVAILABLE",
+            Self::Unknown => "UNKNOWN",
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum DifferenceKind {
+    File,
+    Dependencies,
+    Configuration,
+}
+/// Explanation rule chosen for a task; each has its own title and next step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum Rule {
+    Unmatched,
+    Reused,
+    Failed,
+    Unknown,
+    ChangedInput,
+    ChangedMetadata,
+    UpstreamLink,
+    ChangedKey,
+    SameKeyMiss,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Run {
+    #[schemars(length(max = 1024))]
     pub id: String,
+    #[schemars(length(max = 256))]
     pub tool: String,
+    #[schemars(length(max = 256))]
     pub version: String,
+    #[schemars(range(min = 0))]
     pub duration_ms: Option<f64>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Difference {
+    #[schemars(length(max = 4096))]
     pub field: String,
+    #[schemars(length(max = 4096))]
     pub before: Option<String>,
+    #[schemars(length(max = 4096))]
     pub after: Option<String>,
-    pub kind: String,
+    pub kind: DifferenceKind,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Task {
+    #[schemars(length(max = 1024))]
     pub id: String,
+    #[schemars(length(max = 1024))]
     pub package: String,
+    #[schemars(length(max = 1024))]
     pub name: String,
-    pub before_status: String,
-    pub after_status: String,
+    pub before_status: CacheStatus,
+    pub after_status: CacheStatus,
+    #[schemars(length(max = 256))]
     pub before_hash: Option<String>,
+    #[schemars(length(max = 256))]
     pub after_hash: Option<String>,
+    #[schemars(range(min = 0))]
     pub duration_ms: Option<f64>,
+    #[schemars(length(max = 100000))]
     pub changes: Vec<Difference>,
+    #[schemars(length(max = 10000))]
     pub dependencies: Vec<String>,
+    #[schemars(length(max = 10000))]
     pub changed_dependencies: Vec<String>,
-    pub rule: String,
+    pub rule: Rule,
     pub title: String,
     pub explanation: String,
     pub next_step: String,
     pub evidence: String,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Report {
-    pub schema_version: u32,
+    pub schema_version: ReportVersion,
+    #[schemars(length(max = 64))]
     pub product: String,
+    #[schemars(length(max = 1024))]
     pub source: String,
     pub before: Run,
     pub after: Run,
+    #[schemars(length(max = 20000))]
     pub tasks: Vec<Task>,
+    #[schemars(length(max = 20002))]
     pub warnings: Vec<String>,
 }
 fn text(v: &Value, key: &str) -> Option<String> {
@@ -86,18 +189,20 @@ fn task_map(v: &Value) -> Result<BTreeMap<String, &Value>> {
     }
     Ok(map)
 }
-fn status(v: Option<&Value>) -> String {
-    v.and_then(|v| {
-        if v["execution"]["exitCode"].as_i64().is_some_and(|x| x != 0) {
-            Some("FAILED")
-        } else {
-            v["cache"]["status"].as_str()
-        }
-    })
-    .unwrap_or("UNAVAILABLE")
-    .into()
+fn status(v: Option<&Value>) -> CacheStatus {
+    let Some(v) = v else {
+        return CacheStatus::Unavailable;
+    };
+    if v["execution"]["exitCode"].as_i64().is_some_and(|x| x != 0) {
+        return CacheStatus::Failed;
+    }
+    match v["cache"]["status"].as_str() {
+        Some("HIT") => CacheStatus::Hit,
+        Some("MISS") => CacheStatus::Miss,
+        _ => CacheStatus::Unknown,
+    }
 }
-fn changed_map(a: &Value, b: &Value, key: &str, kind: &str, out: &mut Vec<Difference>) {
+fn changed_map(a: &Value, b: &Value, key: &str, kind: DifferenceKind, out: &mut Vec<Difference>) {
     if let (Some(a), Some(b)) = (a[key].as_object(), b[key].as_object()) {
         let keys: BTreeSet<_> = a.keys().chain(b.keys()).collect();
         for k in keys {
@@ -106,7 +211,7 @@ fn changed_map(a: &Value, b: &Value, key: &str, kind: &str, out: &mut Vec<Differ
                     field: k.clone(),
                     before: a.get(k).and_then(Value::as_str).map(str::to_owned),
                     after: b.get(k).and_then(Value::as_str).map(str::to_owned),
-                    kind: kind.into(),
+                    kind,
                 });
             }
         }
@@ -151,7 +256,7 @@ pub fn analyze(value: Value) -> Result<Report> {
         let b = bv.unwrap_or(&Value::Null);
         let t = bv.or(av).unwrap();
         let mut changes = Vec::new();
-        changed_map(a, b, "inputs", "file", &mut changes);
+        changed_map(a, b, "inputs", DifferenceKind::File, &mut changes);
         if a["hashOfExternalDependencies"] != b["hashOfExternalDependencies"]
             && av.is_some()
             && bv.is_some()
@@ -160,7 +265,7 @@ pub fn analyze(value: Value) -> Result<Report> {
                 field: "External dependency fingerprint".into(),
                 before: text(a, "hashOfExternalDependencies"),
                 after: text(b, "hashOfExternalDependencies"),
-                kind: "dependencies".into(),
+                kind: DifferenceKind::Dependencies,
             });
         }
         if a["resolvedTaskDefinition"] != b["resolvedTaskDefinition"]
@@ -171,7 +276,7 @@ pub fn analyze(value: Value) -> Result<Report> {
                 field: "Task definition".into(),
                 before: Some("Previous definition (values omitted)".into()),
                 after: Some("Changed definition (values omitted)".into()),
-                kind: "configuration".into(),
+                kind: DifferenceKind::Configuration,
             });
         }
         let dependencies: Vec<String> = t["dependencies"]
@@ -189,66 +294,69 @@ pub fn analyze(value: Value) -> Result<Report> {
         let before_status = status(av);
         let after_status = status(bv);
         let key_changed = a["hash"] != b["hash"];
-        let files = changes.iter().filter(|c| c.kind == "file").count();
+        let files = changes
+            .iter()
+            .filter(|c| c.kind == DifferenceKind::File)
+            .count();
         let (rule, title, explanation, next_step) = if av.is_none() || bv.is_none() {
             (
-                "unmatched",
+                Rule::Unmatched,
                 "This task exists in only one build.",
                 "No paired observation is available. A rename is not assumed.",
                 "Check package/task selection and topology in both builds.",
             )
-        } else if after_status == "HIT" {
+        } else if after_status == CacheStatus::Hit {
             (
-                "reused",
+                Rule::Reused,
                 "This task reused its cached result.",
                 "Turbo reported a task cache HIT. Changed evidence is still shown if present.",
                 "No cache miss to investigate in the second build.",
             )
-        } else if after_status == "FAILED" {
+        } else if after_status == CacheStatus::Failed {
             (
-                "failed",
+                Rule::Failed,
                 "The task failed during this build.",
                 "Execution failure is separate from cache reuse. The tool-provided exit status is nonzero.",
                 "Inspect the original build output before investigating cache behavior.",
             )
-        } else if !["MISS", "HIT"].contains(&after_status.as_str()) {
+        } else if after_status != CacheStatus::Miss {
             (
-                "unknown",
+                Rule::Unknown,
                 "The cache outcome is unavailable.",
                 "This adapter does not interpret the supplied status as an execution or cache hit.",
                 "Inspect native evidence and adapter compatibility.",
             )
         } else if files > 0 {
             (
-                "changed-input",
+                Rule::ChangedInput,
                 "Declared file inputs changed.",
                 "Turbo recorded different input fingerprints. These changes are evidence relevant to its task hash; no file content or precise exclusive cause is inferred.",
                 "Review the changed paths. Keep correctness-critical inputs declared.",
             )
         } else if !changes.is_empty() {
             (
-                "changed-metadata",
+                Rule::ChangedMetadata,
                 "Task or dependency metadata changed.",
                 "Captured task configuration or external dependency fingerprints differ.",
                 "Inspect the metadata changes alongside the native summary.",
             )
         } else if !changed_dependencies.is_empty() && key_changed {
             (
-                "upstream-link",
+                Rule::UpstreamLink,
                 "An upstream task hash changed.",
                 "A recorded dependency edge connects this task to a changed upstream hash. Propagation is an investigation path, not proof of changed output bytes.",
                 "Open the linked task and inspect its input changes.",
             )
         } else if key_changed {
             (
-                "changed-key",
+                Rule::ChangedKey,
                 "The task key changed; the full cause is unknown.",
                 "The summaries have different hashes without a supported finer-grained explanation. Global inputs and unexposed tool evidence may be relevant.",
                 "Inspect native global cache metadata and tool diagnostics.",
             )
         } else {
             (
-                "same-key-miss",
+                Rule::SameKeyMiss,
                 "Same task key. No cache reuse.",
                 "Turbo reported MISS for the same key. These summaries cannot establish eviction, cache availability, permissions, or an absent remote entry.",
                 "Check cache configuration and storage diagnostics. Do not delete correctness inputs.",
@@ -274,7 +382,7 @@ pub fn analyze(value: Value) -> Result<Report> {
             changes,
             dependencies,
             changed_dependencies,
-            rule: rule.into(),
+            rule,
             title: title.into(),
             explanation: explanation.into(),
             next_step: next_step.into(),
@@ -283,10 +391,10 @@ pub fn analyze(value: Value) -> Result<Report> {
                     .into(),
         });
     }
-    tasks.sort_by_key(|t| (t.rule == "reused", t.changes.is_empty(), t.id.clone()));
+    tasks.sort_by_key(|t| (t.rule == Rule::Reused, t.changes.is_empty(), t.id.clone()));
     Ok(Report {
-        schema_version: 1,
-        product: "CacheWhy".into(),
+        schema_version: ReportVersion,
+        product: "RebuildLens".into(),
         source: "imported Turbo summaries".into(),
         before: run(&value["before"]),
         after: run(&value["after"]),
@@ -307,18 +415,18 @@ mod tests {
     #[test]
     fn files_explain_changed_evidence() {
         let r = analyze(pair(summary("a", "x", "HIT"), summary("b", "y", "MISS"))).unwrap();
-        assert_eq!(r.tasks[0].rule, "changed-input");
+        assert_eq!(r.tasks[0].rule, Rule::ChangedInput);
         assert_eq!(r.tasks[0].changes[0].field, "src/a.ts");
     }
     #[test]
     fn same_key_miss_does_not_invent_eviction() {
         let r = analyze(pair(summary("a", "x", "HIT"), summary("a", "x", "MISS"))).unwrap();
-        assert_eq!(r.tasks[0].rule, "same-key-miss");
+        assert_eq!(r.tasks[0].rule, Rule::SameKeyMiss);
     }
     #[test]
     fn hit_is_not_wasted_work() {
         let r = analyze(pair(summary("a", "x", "MISS"), summary("a", "x", "HIT"))).unwrap();
-        assert_eq!(r.tasks[0].rule, "reused");
+        assert_eq!(r.tasks[0].rule, Rule::Reused);
     }
     #[test]
     fn dry_run_is_rejected() {
@@ -352,5 +460,32 @@ mod tests {
                 .iter()
                 .any(|s| s.contains("unavailable"))
         );
+    }
+    #[test]
+    fn unrecognized_cache_status_is_unknown_not_a_miss() {
+        let r = analyze(pair(summary("a", "x", "HIT"), summary("b", "y", "PARTIAL"))).unwrap();
+        assert_eq!(r.tasks[0].after_status, CacheStatus::Unknown);
+        assert_eq!(r.tasks[0].rule, Rule::Unknown);
+    }
+    #[test]
+    fn report_round_trips_and_rejects_other_versions() {
+        let value = serde_json::to_value(
+            analyze(pair(summary("a", "x", "HIT"), summary("b", "y", "MISS"))).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(value["schemaVersion"], 1);
+        assert_eq!(value["tasks"][0]["afterStatus"], "MISS");
+        assert!(serde_json::from_value::<Report>(value.clone()).is_ok());
+        let mut other = value.clone();
+        other["schemaVersion"] = json!(2);
+        let error = serde_json::from_value::<Report>(other).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("unsupported report schema version 2")
+        );
+        let mut unknown = value;
+        unknown["tasks"][0]["cacheKey"] = json!("x");
+        assert!(serde_json::from_value::<Report>(unknown).is_err());
     }
 }

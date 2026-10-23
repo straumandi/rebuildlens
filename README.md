@@ -1,4 +1,4 @@
-![CacheWhy — Why did this build run again?](assets/banner.svg)
+![RebuildLens — Why did this build run again?](assets/banner.svg)
 
 <p align="center"><strong>Your build ran again. Find out why.</strong><br/>Compare real Turbo run summaries with a Rust CLI and a local evidence inspector.</p>
 
@@ -6,9 +6,13 @@
 
 > **Working source preview.** The CLI, comparison engine, authenticated local browser UI, exports, and matching project site are implemented. There is no published binary/npm release yet. This repository remains private during incubation; Pages is not published automatically.
 
+## Naming
+
+RebuildLens is the new product, CLI, and crate name (formerly CacheWhy). The owner renamed the private GitHub repository to `straumandi/rebuildlens`. Repository links and the default Pages base now use `/rebuildlens/`. The versioned shared engineering standard retains its historical project names to preserve the identical reviewed policy across all three projects.
+
 ## The question it answers
 
-A build succeeds, but tasks run when you expected their cache to be reused. CacheWhy compares the recorded task keys, file fingerprints, outcomes, and dependency edges, then gives you an explanation you can inspect.
+A build succeeds, but tasks run when you expected their cache to be reused. RebuildLens compares the recorded task keys, file fingerprints, outcomes, and dependency edges, then gives you an explanation you can inspect.
 
 The bundled example is generated from **three actual Turbo 2.10.13 builds**: an initial build, an unchanged cached build, and a build after editing a shared source file. Two unaffected tasks reuse cache; the shared build/test record changed inputs; the web tasks link to changed upstream hashes.
 
@@ -42,7 +46,7 @@ pnpm turbo run build --summarize
 pnpm turbo run build --summarize
 # Save this run summary as after.json.
 
-# Back in the CacheWhy checkout
+# Back in the RebuildLens checkout
 cargo run -- compare before.json after.json
 cargo run -- compare before.json after.json --open
 cargo run -- compare before.json after.json --json
@@ -55,11 +59,20 @@ The CLI honors `NO_COLOR`, emits plain output when piped, and uses exit code **0
 
 ## Inspector
 
-![Actual light-theme browser capture](assets/app-light.png)
+![RebuildLens split-frame identity in light and dark mode, including small-size previews](assets/brand-preview.webp)
 
-[Dark theme](assets/app-dark.png) · [Mobile](assets/app-mobile.png) · [Project site](assets/site-desktop.png)
+The interactive source preview is available through `cargo run -- demo`; the matching project site runs through `pnpm dev:site`. The app and project site share a blue split-frame identity, with matching light and dark themes. The original vector logo is available in [assets/logo.svg](assets/logo.svg).
 
-Search tasks with Ctrl/Cmd+K, filter executions or changed inputs, inspect a finding, compare fingerprints, follow dependencies, and review exports. The app uses warm neutral surfaces and a copper accent, with coordinated light/dark themes. Explanations lead; raw evidence stays one click away.
+Search tasks with Ctrl/Cmd+K, filter executions or changed inputs, inspect a finding, compare fingerprints, follow dependencies, and review exports. The workspace uses slate surfaces, ink typography, and an electric-blue accent. Build pairs and task outcomes lead into a focused finding, followed by its evidence trail. Search, selected-task feedback, and narrow-screen layouts keep the investigation usable on smaller screens. Explanations lead; raw evidence stays one click away.
+
+![RebuildLens inspector in dark mode with a selected task, finding, and evidence trail](assets/inspector-preview.webp)
+
+<details>
+<summary>See the matching project site</summary>
+
+![RebuildLens project site with the new split-frame identity and recorded evidence preview](assets/site-preview.webp)
+
+</details>
 
 ## Support boundaries
 
@@ -85,7 +98,7 @@ flowchart TD
   Fixtures["Reproducible Turbo builds"] --> Adapter
 ```
 
-One Rust crate separates model, CLI, export helpers, and local serving. React/TypeScript, Vite, Tailwind, Radix dialogs, and TanStack Query power the app and project site. JSON Schema is generated from Rust; TypeScript contracts describe the UI boundary. Immutable files replace a database in this slice.
+One Rust crate separates model, CLI, export helpers, and local serving. React/TypeScript, Vite, Tailwind, Radix dialogs, and TanStack Query power the app and project site. JSON Schema is generated from Rust; TypeScript types and runtime validators generated from it guard the UI boundary. Immutable files replace a database in this slice.
 
 ## Development
 
@@ -110,7 +123,7 @@ pnpm dev:site
 
 The fixture generator builds in a temporary directory, uses only its own local Turbo cache, and removes that temporary directory afterward. It does not modify a user's project or clean their caches.
 
-The project site builds to `apps/site/dist` at `/cachewhy/` (`PAGES_BASE` overrides it). Publication is a separate manual action: see [publishing](docs/PUBLISHING.md). See [design](docs/DESIGN.md), [current status](docs/STATUS.md), and [the full target plan](docs/IMPLEMENTATION_PLAN.md).
+The project site builds to `apps/site/dist` at `/rebuildlens/` (`PAGES_BASE` overrides it). Publication is a separate manual action: see [publishing](docs/PUBLISHING.md). See [design](docs/DESIGN.md), [current status](docs/STATUS.md), and [the full target plan](docs/IMPLEMENTATION_PLAN.md).
 
 ## References and license
 
@@ -119,3 +132,11 @@ The project site builds to `apps/site/dist` at `/cachewhy/` (`PAGES_BASE` overri
 - [Next.js CI build caching](https://nextjs.org/docs/app/guides/ci-build-caching)
 
 [MIT](LICENSE). Copyright © 2026 Andreas Armanious.
+
+## Contributing and engineering
+
+Start with [AGENTS.md](AGENTS.md), the [shared engineering standard](docs/engineering/STANDARD.md), and [tooling decisions](docs/engineering/TOOLING.md). Run `pnpm check`, `pnpm check:ui`, and `pnpm check:security` for the documented PR baseline. Agents submit draft PRs; Andi merges.
+
+---
+
+<p align="center">Made with ♥ by <a href="https://github.com/straumandi"><strong>Andreas Armanious</strong></a><br/><sub>Independent developer tools. Built with care.</sub></p>

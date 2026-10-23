@@ -1,7 +1,23 @@
-# Design direction
+# RebuildLens design direction
 
-The owner delegated the visual choice for this preview. CacheWhy uses warm paper surfaces and a copper accent, with a matching dark theme. A left task list leads into the explanation and direct input comparison. Native dependency links stay one tab away. The primary question is “Why did this task execute?”
+A precise investigation workspace with ink typography, pale slate surfaces, and an electric-blue accent. Light mode feels like a clean engineering notebook; dark mode uses navy surfaces with the same hierarchy and brighter blue signals. Amber denotes recorded execution, green observed reuse; neither color labels a build as wasted work.
 
-The app, CLI, README banner, and matching site share concise language and a consistent palette. The website embeds the actual inspector, with its evidence source labeled. Screenshots in the README come from browser captures, not mockups.
+## Identity
 
-Use text and icons alongside status color, visible keyboard focus, semantic tables and headings, Ctrl/Cmd+K search, arrow-key tabs, reduced motion, bounded code regions, and Radix dialog focus handling. On mobile, preserve the comparison and move detail below; avoid page-level horizontal scrolling. Keep exports reviewable and never present sample data as live measurements.
+The original mark in `assets/logo.svg` uses two interlocking diagonal facets: a split frame suggesting two build states and the space between them. The same asset powers application/site navigation and the Vite-built favicon. The README banner carries its geometry and palette. `assets/brand-preview.webp` shows light/dark and small-size renderings. Keep the mark static and recognizable at small sizes; no remote image or font requests are required.
+
+## Application
+
+The reading order is build pair → task counts → task selection → finding → evidence. A quiet task rail gives way to a clear selected task, before/after outcomes, a highlighted explanation and its next step. Differences, dependency links, and provenance sit in keyboard-navigable tabs. Selected tasks use a border, inset marker, and pressed state in addition to color. Search supports Ctrl/Cmd+K.
+
+On small screens, task navigation precedes detail, the task list scrolls in a bounded region, before/after fingerprints stack, and evidence tabs wrap their labels without clipping. Long identifiers and hashes break inside their containers. Explanations keep their limits: changed fingerprints do not expose source text, a dependency link is not proof of changed output bytes, and a cache miss can be correct.
+
+## Project site
+
+The product page in `packages/ui/Landing.tsx` explains one idea: compare two builds and follow the evidence. Its trace card uses values from the recorded fixture, not invented benchmark results. The embedded inspector is the working application. Source-checkout requirements and the private incubation status stay explicit. Repeated generic product copy and unused other-product branches were removed from shared UI.
+
+## Interaction and accessibility
+
+Use the rem tokens in `packages/ui/styles.css`; no text below 12px. Pair status text with color, preserve clear focus outlines, keyboard tabs and Radix dialog focus handling, and maintain the shared 44px creator-credit target. The site and app share system-aware light/dark themes and reduced-motion support. Keep the full creator credit: “Made with ♥ by Andreas Armanious”, linked to his GitHub profile.
+
+Check actual browser captures at mobile, tablet, and desktop widths in both themes. Run workflow tests and axe audits; visual polish does not waive accessibility or evidence correctness. Publication and release remain separate owner actions.

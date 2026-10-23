@@ -1,3 +1,4 @@
+import { CreatorCredit } from './CreatorCredit';
 import { useState, useEffect } from 'react';
 import {
   Search,
@@ -11,26 +12,56 @@ import {
   Info,
   FolderOpen,
   ArrowDownRight,
+  ScanLine,
 } from 'lucide-react';
-import sample from '../contracts/demo.json';
-import type { Report, Task } from '../contracts';
-import { AppHeader, Badge, Export, Import, Copy, useReport, useSearch } from './shared';
-const duration = (n: number | null) =>
-  n === null ? 'Not captured' : n < 1000 ? `${Math.round(n)} ms` : `${(n / 1000).toFixed(2)} s`;
-const short = (s: string | null) => (s ? s.slice(0, 16) : 'unavailable');
-function Outcome({ status }: { status: string }) {
+import recordedSample from '../contracts/demo.json';
+import {
+  apiErrorMessage,
+  parseReport,
+  type CacheStatus,
+  type Report,
+  type Task,
+} from '../contracts';
+import {
+  AppHeader,
+  Badge,
+  Export,
+  Heading,
+  Import,
+  Copy,
+  plural,
+  useReport,
+  useSearch,
+} from './shared';
+const TABS = ['inputs', 'dependencies', 'provenance'] as const;
+type TabId = (typeof TABS)[number];
+// The bundled example is checked like any other boundary input; it renders nothing otherwise.
+const sample = parseReport(recordedSample, 'The bundled example');
+const duration = (n: number | null | undefined) =>
+  n == null ? 'Not captured' : n < 1000 ? `${Math.round(n)} ms` : `${(n / 1000).toFixed(2)} s`;
+const short = (s: string | null | undefined) => (s ? s.slice(0, 16) : 'unavailable');
+const outcomes: Record<CacheStatus, string> = {
+  HIT: 'Reused',
+  MISS: 'Executed',
+  FAILED: 'failed',
+  UNAVAILABLE: 'unavailable',
+  UNKNOWN: 'unknown',
+};
+function Outcome({ status }: { status: CacheStatus }) {
   return (
     <Badge tone={status === 'HIT' ? 'good' : status === 'MISS' ? 'warn' : 'neutral'}>
-      {status === 'HIT' ? 'Reused' : status === 'MISS' ? 'Executed' : status.toLowerCase()}
+      {outcomes[status]}
     </Badge>
   );
 }
 export function Inspector({ embedded = false }: { embedded?: boolean }) {
-  const { report, token, setReport, error, loading } = useReport<Report>(sample as Report);
+  const { report, token, setReport, error, loading } = useReport<Report>(sample, parseReport);
   const [selected, setSelected] = useState(report.tasks[0]?.id ?? '');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
-  const [tab, setTab] = useState('inputs');
+  const [tab, setTab] = useState<TabId>('inputs');
+  // Embedded in the site, the page owns h1 and the section h2; the inspector starts at h3.
+  const level = (n: number) => (embedded ? n + 2 : n);
   const searchRef = useSearch();
   useEffect(() => {
     setSelected(report.tasks[0]?.id ?? '');
@@ -60,7 +91,12 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
         </a>
       )}
       <AppHeader label={token ? 'Local evidence session' : 'Recorded real Turbo fixture'}>
-        <Import<Report> token={embedded ? '' : token} onImport={setReport} />
+        <Import<Report>
+          token={embedded ? '' : token}
+          onImport={setReport}
+          parseResult={parseReport}
+          errorMessage={apiErrorMessage}
+        />
         <Export report={report} />
       </AppHeader>
       <Workspace id="workspace">
@@ -69,8 +105,8 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
             <div className="eyebrow">
               BUILD INVESTIGATION <span>/</span> TURBO TASK CACHE
             </div>
-            <h1>What changed between builds?</h1>
-            <p>Start with the task. Follow the evidence.</p>
+            <Heading level={level(1)}>What changed between builds?</Heading>
+            <p>Every rebuild has a story. Follow the evidence.</p>
           </div>
           <Badge tone="accent">Turborepo {report.after.version}</Badge>
         </div>
@@ -86,13 +122,17 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
         )}
         <div className="run-pair">
           <div>
-            <small>BEFORE</small>
+            <small>
+              <span className="run-step">01</span> BEFORE BUILD
+            </small>
             <code title={report.before.id}>{report.before.id.slice(0, 18)}</code>
             <span>{duration(report.before.durationMs)} wall time</span>
           </div>
           <ArrowRight size={20} />
           <div>
-            <small>AFTER</small>
+            <small>
+              <span className="run-step">02</span> AFTER BUILD
+            </small>
             <code title={report.after.id}>{report.after.id.slice(0, 18)}</code>
             <span>{duration(report.after.durationMs)} wall time</span>
           </div>
@@ -129,7 +169,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
         <div className="investigation">
           <aside className="task-sidebar" aria-label="Tasks">
             <div className="sidebar-heading">
-              <h2>Tasks</h2>
+              <Heading level={level(2)}>Tasks</Heading>
               <span>{visible.length}</span>
             </div>
             <label className="search">
@@ -163,6 +203,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                 <button
                   className={'task-item ' + (task?.id === t.id ? 'selected' : '')}
                   key={t.id}
+                  aria-pressed={task?.id === t.id}
                   onClick={() => setSelected(t.id)}
                 >
                   <span className="task-item-top">
@@ -176,7 +217,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                   </span>
                   <small>
                     {t.changes.length
-                      ? `${t.changes.length} evidence differences`
+                      ? plural(t.changes.length, 'evidence difference', 'evidence differences')
                       : t.changedDependencies.length
                         ? 'Upstream changes connected'
                         : 'No file differences recorded'}
@@ -186,7 +227,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
               {!visible.length && (
                 <div className="empty">
                   <Search size={24} />
-                  <h3>No matching tasks</h3>
+                  <Heading level={level(3)}>No matching tasks</Heading>
                   <p>Try a different search or filter.</p>
                   <button
                     className="button"
@@ -209,8 +250,10 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
             <section className="task-detail" aria-label="Selected task">
               <div className="detail-heading">
                 <div>
-                  <span className="eyebrow">SELECTED TASK</span>
-                  <h2>{task.id}</h2>
+                  <span className="eyebrow">
+                    <ScanLine size={13} /> TASK INVESTIGATION
+                  </span>
+                  <Heading level={level(2)}>{task.id}</Heading>
                 </div>
                 <Copy
                   value={`${task.id}\n${task.title}\n${task.explanation}\nNext: ${task.nextStep}`}
@@ -245,34 +288,49 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                   </Badge>
                   <span className="rule">{task.rule}</span>
                 </div>
-                <h3>{task.title}</h3>
+                <Heading level={level(3)}>{task.title}</Heading>
                 <p>{task.explanation}</p>
                 <details>
                   <summary>What should I inspect next?</summary>
                   <p>{task.nextStep}</p>
                 </details>
               </article>
+              <div className="evidence-heading">
+                <span className="eyebrow">THE EVIDENCE TRAIL</span>
+                <Badge>Read only</Badge>
+              </div>
               <div className="tabs" role="tablist" aria-label="Task evidence">
-                {[
-                  ['inputs', `Differences (${task.changes.length})`],
-                  ['dependencies', `Dependencies (${task.dependencies.length})`],
-                  ['provenance', 'Evidence & limits'],
-                ].map(([value, label]) => (
+                {(
+                  [
+                    ['inputs', `Differences (${task.changes.length})`],
+                    ['dependencies', `Dependencies (${task.dependencies.length})`],
+                    ['provenance', 'Evidence & limits'],
+                  ] as const
+                ).map(([value, label]) => (
                   <button
                     id={`tab-${value}`}
                     role="tab"
                     key={value}
                     aria-selected={tab === value}
                     aria-controls="evidence-panel"
+                    tabIndex={tab === value ? 0 : -1}
                     onClick={() => setTab(value)}
                     onKeyDown={(e) => {
-                      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-                        const tabs = ['inputs', 'dependencies', 'provenance'];
-                        const next =
-                          tabs[(tabs.indexOf(tab) + (e.key === 'ArrowRight' ? 1 : 2)) % 3];
-                        setTab(next);
-                        document.getElementById('tab-' + next)?.focus();
-                      }
+                      const i = TABS.indexOf(tab);
+                      const next =
+                        e.key === 'ArrowRight'
+                          ? TABS[(i + 1) % TABS.length]
+                          : e.key === 'ArrowLeft'
+                            ? TABS[(i - 1 + TABS.length) % TABS.length]
+                            : e.key === 'Home'
+                              ? TABS[0]
+                              : e.key === 'End'
+                                ? TABS[TABS.length - 1]
+                                : null;
+                      if (!next) return;
+                      e.preventDefault();
+                      setTab(next);
+                      document.getElementById('tab-' + next)?.focus();
                     }}
                   >
                     {label}
@@ -287,7 +345,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                 tabIndex={0}
               >
                 {tab === 'inputs' ? (
-                  <Differences task={task} />
+                  <Differences task={task} headingLevel={level(3)} />
                 ) : tab === 'dependencies' ? (
                   <>
                     <div className="panel-intro">
@@ -321,14 +379,14 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                     ) : (
                       <div className="empty small">
                         <GitBranch size={24} />
-                        <h3>No upstream tasks recorded</h3>
+                        <Heading level={level(3)}>No upstream tasks recorded</Heading>
                         <p>This summary lists no task dependency edges for this task.</p>
                       </div>
                     )}
                   </>
                 ) : (
                   <>
-                    <h3>Where this finding comes from</h3>
+                    <Heading level={level(3)}>Where this finding comes from</Heading>
                     <p>{task.evidence}</p>
                     <div className="provenance">
                       <span>Adapter</span>
@@ -350,7 +408,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
             </section>
           ) : (
             <div className="empty">
-              <h2>No tasks in this report</h2>
+              <Heading level={level(2)}>No tasks in this report</Heading>
             </div>
           )}
         </div>
@@ -360,12 +418,13 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
             Local analysis · no telemetry
           </span>
           <span>Fingerprints are evidence. They are not file content.</span>
+          {!embedded && <CreatorCredit />}
         </div>
       </Workspace>
     </div>
   );
 }
-function Differences({ task }: { task: Task }) {
+function Differences({ task, headingLevel }: { task: Task; headingLevel: number }) {
   return (
     <>
       {task.changes.length ? (
@@ -400,7 +459,7 @@ function Differences({ task }: { task: Task }) {
       ) : (
         <div className="empty small">
           <CheckCircle2 size={26} />
-          <h3>No supported input differences recorded</h3>
+          <Heading level={headingLevel}>No supported input differences recorded</Heading>
           <p>
             A task hash may depend on evidence not fully exposed by this adapter. Inspect the
             explanation and dependency links.
