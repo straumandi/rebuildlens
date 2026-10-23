@@ -1,3 +1,4 @@
+mod api;
 mod model;
 mod server;
 include!("common.rs");
@@ -40,8 +41,12 @@ enum Commands {
         #[arg(long, default_value_t = 0)]
         port: u16,
     },
-    /// Emit the versioned report JSON Schema
-    Schema,
+    /// Emit a versioned JSON Schema for frontend and tooling contracts
+    Schema {
+        /// `report` is the portable report format; `api` covers local API payloads
+        #[arg(long, default_value = "report", value_parser = ["report", "api"])]
+        contract: String,
+    },
 }
 #[tokio::main]
 async fn main() -> std::process::ExitCode {
@@ -58,11 +63,13 @@ async fn main() -> std::process::ExitCode {
 }
 async fn run(cli: Cli) -> Result<u8> {
     match cli.command {
-        Commands::Schema => {
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&schemars::schema_for!(model::Report))?
-            );
+        Commands::Schema { contract } => {
+            let schema = if contract == "api" {
+                schemars::schema_for!(api::ApiContract)
+            } else {
+                schemars::schema_for!(model::Report)
+            };
+            println!("{}", serde_json::to_string_pretty(&schema)?);
             Ok(0)
         }
         Commands::Demo { no_browser, port } => {
@@ -113,8 +120,8 @@ fn render(r: &model::Report) {
         println!(
             "  {:<32} {} → {}\n  {}\n",
             safe(&t.id),
-            safe(&t.before_status),
-            safe(&t.after_status),
+            t.before_status.as_str(),
+            t.after_status.as_str(),
             t.title
         );
         for d in &t.changes {

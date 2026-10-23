@@ -14,6 +14,7 @@ run('cargo', ['test', '--locked', '--all-features']);
 run('cargo', ['build', '--locked']);
 run(pnpm, ['test:adapter']);
 run(pnpm, ['check:contracts']);
+run(pnpm, ['test:contracts']);
 run(pnpm, ['build']);
 // The loopback demo servers require apps/web/dist before they can start.
 run(pnpm, ['test:integration']);

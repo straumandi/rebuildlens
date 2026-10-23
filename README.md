@@ -59,9 +59,20 @@ The CLI honors `NO_COLOR`, emits plain output when piped, and uses exit code **0
 
 ## Inspector
 
-The interactive source preview is available through `cargo run -- demo`; the matching project site runs through `pnpm dev:site`. Previous-brand screenshots have been removed; fresh captures should accompany the next reviewed UI update.
+![RebuildLens split-frame identity in light and dark mode, including small-size previews](assets/brand-preview.webp)
 
-Search tasks with Ctrl/Cmd+K, filter executions or changed inputs, inspect a finding, compare fingerprints, follow dependencies, and review exports. The app uses warm neutral surfaces and a copper accent, with coordinated light/dark themes. Explanations lead; raw evidence stays one click away.
+The interactive source preview is available through `cargo run -- demo`; the matching project site runs through `pnpm dev:site`. The app and project site share a blue split-frame identity, with matching light and dark themes. The original vector logo is available in [assets/logo.svg](assets/logo.svg).
+
+Search tasks with Ctrl/Cmd+K, filter executions or changed inputs, inspect a finding, compare fingerprints, follow dependencies, and review exports. The workspace uses slate surfaces, ink typography, and an electric-blue accent. Build pairs and task outcomes lead into a focused finding, followed by its evidence trail. Search, selected-task feedback, and narrow-screen layouts keep the investigation usable on smaller screens. Explanations lead; raw evidence stays one click away.
+
+![RebuildLens inspector in dark mode with a selected task, finding, and evidence trail](assets/inspector-preview.webp)
+
+<details>
+<summary>See the matching project site</summary>
+
+![RebuildLens project site with the new split-frame identity and recorded evidence preview](assets/site-preview.webp)
+
+</details>
 
 ## Support boundaries
 
@@ -87,7 +98,7 @@ flowchart TD
   Fixtures["Reproducible Turbo builds"] --> Adapter
 ```
 
-One Rust crate separates model, CLI, export helpers, and local serving. React/TypeScript, Vite, Tailwind, Radix dialogs, and TanStack Query power the app and project site. JSON Schema is generated from Rust; TypeScript contracts describe the UI boundary. Immutable files replace a database in this slice.
+One Rust crate separates model, CLI, export helpers, and local serving. React/TypeScript, Vite, Tailwind, Radix dialogs, and TanStack Query power the app and project site. JSON Schema is generated from Rust; TypeScript types and runtime validators generated from it guard the UI boundary. Immutable files replace a database in this slice.
 
 ## Development
 
@@ -125,3 +136,7 @@ The project site builds to `apps/site/dist` at `/rebuildlens/` (`PAGES_BASE` ove
 ## Contributing and engineering
 
 Start with [AGENTS.md](AGENTS.md), the [shared engineering standard](docs/engineering/STANDARD.md), and [tooling decisions](docs/engineering/TOOLING.md). Run `pnpm check`, `pnpm check:ui`, and `pnpm check:security` for the documented PR baseline. Agents submit draft PRs; Andi merges.
+
+---
+
+<p align="center">Made with ♥ by <a href="https://github.com/straumandi"><strong>Andreas Armanious</strong></a><br/><sub>Independent developer tools. Built with care.</sub></p>

@@ -72,6 +72,34 @@ test('live Rust session and two-summary import', async ({ page }) => {
     await s.close();
   }
 });
+test('reports outside the contract are rejected before rendering', async ({ page }) => {
+  const s = await session();
+  const recorded: unknown = JSON.parse(await readFile('packages/contracts/demo.json', 'utf8'));
+  if (typeof recorded !== 'object' || recorded === null) throw new Error('Expected report');
+  await page.route('**/api/report', (route) =>
+    route.fulfill({ json: { ...recorded, schemaVersion: 2 } }),
+  );
+  await page.route('**/api/compare', (route) =>
+    route.fulfill({ json: { ...recorded, tasks: [{ id: 'ghost', rule: 'evicted' }] } }),
+  );
+  try {
+    await page.goto(s.url);
+    await expect(page.getByRole('alert')).toContainText(
+      'The report uses report format 2. This RebuildLens build reads format 1 only.',
+    );
+    await page.getByRole('button', { name: 'Compare builds' }).click();
+    await page.getByLabel('Before build').setInputFiles('fixtures/turbo/before.json');
+    await page.getByLabel('After build').setInputFiles('fixtures/turbo/after.json');
+    await page.getByRole('button', { name: 'Analyze evidence' }).click();
+    await expect(page.getByRole('dialog').getByRole('alert')).toContainText(
+      'The report did not match the expected format at /tasks/0',
+    );
+    await page.getByRole('button', { name: 'Close dialog' }).click();
+    await expect(page.getByText('ghost', { exact: true })).toHaveCount(0);
+  } finally {
+    await s.close();
+  }
+});
 test('site explorer, accessibility and mobile', async ({ page }) => {
   if (process.env.PREVIEW_DIR) await mkdir(process.env.PREVIEW_DIR, { recursive: true });
   await page.goto('http://127.0.0.1:5174/rebuildlens/');
@@ -91,4 +119,162 @@ test('site explorer, accessibility and mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: preview('site-mobile.png'), fullPage: true });
+});
+async function smallestVisibleFontSize(page: import('@playwright/test').Page) {
+  return page.evaluate(() => {
+    let min = Infinity;
+    for (const el of document.querySelectorAll<HTMLElement>('body *')) {
+      const hasText = [...el.childNodes].some(
+        (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
+      );
+      if (!hasText || el.getClientRects().length === 0) continue;
+      const style = getComputedStyle(el);
+      if (style.visibility === 'hidden' || el.closest('.sr-only,[aria-hidden="true"]')) continue;
+      min = Math.min(min, parseFloat(style.fontSize));
+    }
+    return min;
+  });
+}
+test('accessibility baseline: text floor, keyboard tabs and plurals', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Declared file inputs changed.' })).toBeVisible();
+  expect(await smallestVisibleFontSize(page)).toBeGreaterThanOrEqual(12);
+  await expect(page.getByText('1 evidence difference', { exact: true }).first()).toBeVisible();
+  const first = page.getByRole('tab', { name: /Differences/ });
+  const last = page.getByRole('tab', { name: 'Evidence & limits' });
+  await expect(last).toHaveAttribute('tabindex', '-1');
+  await first.focus();
+  await page.keyboard.press('End');
+  await expect(last).toBeFocused();
+  await expect(last).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Home');
+  await expect(first).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(last).toBeFocused();
+});
+test('theme follows the system and survives blocked storage', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new DOMException('Blocked', 'SecurityError');
+      },
+    });
+  });
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('button', { name: 'Switch to light theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.getByRole('heading', { name: 'Declared file inputs changed.' })).toBeVisible();
+});
+test('site keeps one heading outline and the text floor', async ({ page }) => {
+  await page.goto('http://127.0.0.1:5174/rebuildlens/');
+  await expect(page.locator('h1')).toHaveCount(1);
+  await expect(
+    page.getByRole('heading', { level: 3, name: 'What changed between builds?' }),
+  ).toBeVisible();
+  expect(await smallestVisibleFontSize(page)).toBeGreaterThanOrEqual(12);
+});
+
+test('creator attribution is accessible on app and site with reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const url of ['http://127.0.0.1:5173/', 'http://127.0.0.1:5174/rebuildlens/']) {
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+      await page.setViewportSize({ width: colorScheme === 'light' ? 390 : 1536, height: 960 });
+      await page.goto(url);
+      const credit = page.getByRole('link', {
+        name: 'Made with love by Andreas Armanious — GitHub profile',
+      });
+      await expect(credit).toHaveCount(1);
+      await expect(credit).toHaveAttribute('href', 'https://github.com/straumandi');
+      await credit.scrollIntoViewIfNeeded();
+      await expect(credit).toBeVisible();
+      await credit.focus();
+      await expect(credit).toBeFocused();
+      await expect(credit).toHaveCSS('outline-style', 'solid');
+      await credit.hover();
+      await expect(credit.locator('.creator-heart')).toHaveCSS('animation-name', 'none');
+      const heartRed = colorScheme === 'dark' ? 'rgb(255, 59, 59)' : 'rgb(225, 29, 46)';
+      await expect(credit.locator('.creator-heart')).toHaveCSS('color', heartRed);
+      await expect(credit.locator('.creator-heart')).toHaveCSS('fill', heartRed);
+      const box = await credit.boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+      await page.screenshot({
+        path: preview(
+          'creator-rebuildlens-' + colorScheme + (url.includes('5174') ? '-site.png' : '-app.png'),
+        ),
+        fullPage: false,
+      });
+    }
+  }
+});
+
+test('redesign keeps navigation and evidence readable across screen sizes', async ({ page }) => {
+  // Twelve page/theme/viewport combinations each include an axe audit.
+  test.setTimeout(60000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    for (const width of [360, 768, 1280]) {
+      await page.setViewportSize({ width, height: 1000 });
+      for (const url of ['http://127.0.0.1:5173/', 'http://127.0.0.1:5174/rebuildlens/']) {
+        await page.goto(url);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
+        const logo = page.locator('.brand .mark').first();
+        await expect(logo).toBeVisible();
+        expect(
+          await logo.evaluate(
+            (el) => el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0,
+          ),
+        ).toBe(true);
+        const overflow = await page.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>('body *')]
+            .filter((el) => {
+              const box = el.getBoundingClientRect();
+              return (
+                box.width > 0 &&
+                (box.right > innerWidth + 1 || box.left < -1) &&
+                !el.closest('.sr-only,.skip')
+              );
+            })
+            .map((el) => ({
+              element: el.tagName,
+              className: el.className,
+              width: el.getBoundingClientRect().width,
+            })),
+        );
+        expect(overflow, `${colorScheme} ${width}px ${url}`).toEqual([]);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+          `${colorScheme} ${width}px ${url}: page width`,
+        ).toBeLessThanOrEqual(width);
+        for (const tab of await page.getByRole('tab').all()) {
+          await tab.scrollIntoViewIfNeeded();
+          const fits = await tab.evaluate((el) => {
+            const box = el.getBoundingClientRect();
+            const detail = el.closest('.task-detail')!.getBoundingClientRect();
+            return (
+              box.left >= detail.left &&
+              box.right <= detail.right &&
+              el.scrollWidth <= el.clientWidth + 1
+            );
+          });
+          expect(fits, `${colorScheme} ${width}px ${url}: ${await tab.textContent()}`).toBe(true);
+        }
+        await audit(page);
+        if (url.includes('5174')) {
+          await page.goto(url);
+          await page.screenshot({
+            path: preview(`redesign-site-${colorScheme}-${width}.png`),
+            fullPage: true,
+          });
+          await page.screenshot({ path: preview(`redesign-hero-${colorScheme}-${width}.png`) });
+        }
+      }
+    }
+  }
 });
