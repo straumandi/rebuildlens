@@ -10,29 +10,33 @@
       "$ref": "#/$defs/Run"
     },
     "product": {
-      "type": "string"
+      "type": "string",
+      "maxLength": 64
     },
     "schemaVersion": {
       "type": "integer",
-      "format": "uint32",
-      "minimum": 0
+      "const": 1
     },
     "source": {
-      "type": "string"
+      "type": "string",
+      "maxLength": 1024
     },
     "tasks": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/Task"
-      }
+      },
+      "maxItems": 20000
     },
     "warnings": {
       "type": "array",
       "items": {
         "type": "string"
-      }
+      },
+      "maxItems": 20002
     }
   },
+  "additionalProperties": false,
   "required": [
     "schemaVersion",
     "product",
@@ -43,6 +47,17 @@
     "warnings"
   ],
   "$defs": {
+    "CacheStatus": {
+      "description": "Task outcome in one build. `UNAVAILABLE` means the task is absent from that build;\n`UNKNOWN` means Turbo reported a cache status this adapter does not interpret.",
+      "type": "string",
+      "enum": [
+        "HIT",
+        "MISS",
+        "FAILED",
+        "UNAVAILABLE",
+        "UNKNOWN"
+      ]
+    },
     "Difference": {
       "type": "object",
       "properties": {
@@ -50,24 +65,51 @@
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "maxLength": 4096
         },
         "before": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "maxLength": 4096
         },
         "field": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 4096
         },
         "kind": {
-          "type": "string"
+          "$ref": "#/$defs/DifferenceKind"
         }
       },
+      "additionalProperties": false,
       "required": [
         "field",
         "kind"
+      ]
+    },
+    "DifferenceKind": {
+      "type": "string",
+      "enum": [
+        "file",
+        "dependencies",
+        "configuration"
+      ]
+    },
+    "Rule": {
+      "description": "Explanation rule chosen for a task; each has its own title and next step.",
+      "type": "string",
+      "enum": [
+        "unmatched",
+        "reused",
+        "failed",
+        "unknown",
+        "changed-input",
+        "changed-metadata",
+        "upstream-link",
+        "changed-key",
+        "same-key-miss"
       ]
     },
     "Run": {
@@ -78,18 +120,23 @@
             "number",
             "null"
           ],
-          "format": "double"
+          "format": "double",
+          "minimum": 0
         },
         "id": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 1024
         },
         "tool": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 256
         },
         "version": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 256
         }
       },
+      "additionalProperties": false,
       "required": [
         "id",
         "tool",
@@ -103,44 +150,50 @@
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "maxLength": 256
         },
         "afterStatus": {
-          "type": "string"
+          "$ref": "#/$defs/CacheStatus"
         },
         "beforeHash": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "maxLength": 256
         },
         "beforeStatus": {
-          "type": "string"
+          "$ref": "#/$defs/CacheStatus"
         },
         "changedDependencies": {
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "maxItems": 10000
         },
         "changes": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Difference"
-          }
+          },
+          "maxItems": 100000
         },
         "dependencies": {
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "maxItems": 10000
         },
         "durationMs": {
           "type": [
             "number",
             "null"
           ],
-          "format": "double"
+          "format": "double",
+          "minimum": 0
         },
         "evidence": {
           "type": "string"
@@ -149,24 +202,28 @@
           "type": "string"
         },
         "id": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 1024
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 1024
         },
         "nextStep": {
           "type": "string"
         },
         "package": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 1024
         },
         "rule": {
-          "type": "string"
+          "$ref": "#/$defs/Rule"
         },
         "title": {
           "type": "string"
         }
       },
+      "additionalProperties": false,
       "required": [
         "id",
         "package",

@@ -12,9 +12,11 @@ import {
 } from 'lucide-react';
 import { Brand, Theme, Copy } from './shared';
 import { CreatorCredit } from './CreatorCredit';
-import sample from '../contracts/demo.json';
+import recordedSample from '../contracts/demo.json';
+import { parseReport } from '../contracts';
 
 const repository = 'https://github.com/straumandi/rebuildlens';
+const sample = parseReport(recordedSample, 'The bundled example');
 const firstChange = sample.tasks[0].changes[0];
 const setup = 'pnpm install\npnpm build:web\ncargo run -- demo';
 
@@ -62,9 +64,9 @@ function EvidencePreview() {
             <span>changed</span>
           </div>
           <div className="trace-hashes">
-            <code>{firstChange.before.slice(0, 12)}</code>
+            <code>{firstChange.before?.slice(0, 12) ?? 'unavailable'}</code>
             <ArrowRight size={16} />
-            <code>{firstChange.after.slice(0, 12)}</code>
+            <code>{firstChange.after?.slice(0, 12) ?? 'unavailable'}</code>
           </div>
         </div>
         <div className="trace-verdict">

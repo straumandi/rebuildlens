@@ -98,7 +98,7 @@ flowchart TD
   Fixtures["Reproducible Turbo builds"] --> Adapter
 ```
 
-One Rust crate separates model, CLI, export helpers, and local serving. React/TypeScript, Vite, Tailwind, Radix dialogs, and TanStack Query power the app and project site. JSON Schema is generated from Rust; TypeScript contracts describe the UI boundary. Immutable files replace a database in this slice.
+One Rust crate separates model, CLI, export helpers, and local serving. React/TypeScript, Vite, Tailwind, Radix dialogs, and TanStack Query power the app and project site. JSON Schema is generated from Rust; TypeScript types and runtime validators generated from it guard the UI boundary. Immutable files replace a database in this slice.
 
 ## Development
 

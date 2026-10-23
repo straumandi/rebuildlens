@@ -14,8 +14,14 @@ import {
   ArrowDownRight,
   ScanLine,
 } from 'lucide-react';
-import sample from '../contracts/demo.json';
-import type { Report, Task } from '../contracts';
+import recordedSample from '../contracts/demo.json';
+import {
+  apiErrorMessage,
+  parseReport,
+  type CacheStatus,
+  type Report,
+  type Task,
+} from '../contracts';
 import {
   AppHeader,
   Badge,
@@ -29,18 +35,27 @@ import {
 } from './shared';
 const TABS = ['inputs', 'dependencies', 'provenance'] as const;
 type TabId = (typeof TABS)[number];
-const duration = (n: number | null) =>
-  n === null ? 'Not captured' : n < 1000 ? `${Math.round(n)} ms` : `${(n / 1000).toFixed(2)} s`;
-const short = (s: string | null) => (s ? s.slice(0, 16) : 'unavailable');
-function Outcome({ status }: { status: string }) {
+// The bundled example is checked like any other boundary input; it renders nothing otherwise.
+const sample = parseReport(recordedSample, 'The bundled example');
+const duration = (n: number | null | undefined) =>
+  n == null ? 'Not captured' : n < 1000 ? `${Math.round(n)} ms` : `${(n / 1000).toFixed(2)} s`;
+const short = (s: string | null | undefined) => (s ? s.slice(0, 16) : 'unavailable');
+const outcomes: Record<CacheStatus, string> = {
+  HIT: 'Reused',
+  MISS: 'Executed',
+  FAILED: 'failed',
+  UNAVAILABLE: 'unavailable',
+  UNKNOWN: 'unknown',
+};
+function Outcome({ status }: { status: CacheStatus }) {
   return (
     <Badge tone={status === 'HIT' ? 'good' : status === 'MISS' ? 'warn' : 'neutral'}>
-      {status === 'HIT' ? 'Reused' : status === 'MISS' ? 'Executed' : status.toLowerCase()}
+      {outcomes[status]}
     </Badge>
   );
 }
 export function Inspector({ embedded = false }: { embedded?: boolean }) {
-  const { report, token, setReport, error, loading } = useReport<Report>(sample as Report);
+  const { report, token, setReport, error, loading } = useReport<Report>(sample, parseReport);
   const [selected, setSelected] = useState(report.tasks[0]?.id ?? '');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
@@ -76,7 +91,12 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
         </a>
       )}
       <AppHeader label={token ? 'Local evidence session' : 'Recorded real Turbo fixture'}>
-        <Import<Report> token={embedded ? '' : token} onImport={setReport} />
+        <Import<Report>
+          token={embedded ? '' : token}
+          onImport={setReport}
+          parseResult={parseReport}
+          errorMessage={apiErrorMessage}
+        />
         <Export report={report} />
       </AppHeader>
       <Workspace id="workspace">
