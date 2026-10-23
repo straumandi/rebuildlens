@@ -217,6 +217,13 @@ fn changed_map(a: &Value, b: &Value, key: &str, kind: DifferenceKind, out: &mut 
         }
     }
 }
+// Compare keys only when both summaries supply nonempty string fingerprints.
+fn hash(v: &Value) -> Option<&str> {
+    v["hash"].as_str().filter(|key| !key.is_empty())
+}
+fn key_changed(a: &Value, b: &Value) -> bool {
+    hash(a).zip(hash(b)).is_some_and(|(a, b)| a != b)
+}
 fn run(v: &Value) -> Run {
     Run {
         id: text(v, "id").unwrap_or("unnamed".into()),
@@ -225,7 +232,8 @@ fn run(v: &Value) -> Run {
         duration_ms: v["execution"]["endTime"]
             .as_f64()
             .zip(v["execution"]["startTime"].as_f64())
-            .map(|(e, s)| (e - s).max(0.)),
+            .map(|(e, s)| e - s)
+            .filter(|d| d.is_finite() && *d >= 0.),
     }
 }
 pub fn analyze(value: Value) -> Result<Report> {
@@ -245,7 +253,7 @@ pub fn analyze(value: Value) -> Result<Report> {
     let ids: BTreeSet<_> = am.keys().chain(bm.keys()).cloned().collect();
     let changed_ids: BTreeSet<_> = bm
         .iter()
-        .filter(|(id, t)| am.get(*id).is_some_and(|p| p["hash"] != t["hash"]))
+        .filter(|(id, t)| am.get(*id).is_some_and(|p| key_changed(p, t)))
         .map(|(id, _)| id.clone())
         .collect();
     let mut tasks = Vec::new();
@@ -293,7 +301,7 @@ pub fn analyze(value: Value) -> Result<Report> {
             .collect();
         let before_status = status(av);
         let after_status = status(bv);
-        let key_changed = a["hash"] != b["hash"];
+        let key_changed = key_changed(a, b);
         let files = changes
             .iter()
             .filter(|c| c.kind == DifferenceKind::File)
@@ -340,6 +348,13 @@ pub fn analyze(value: Value) -> Result<Report> {
                 "Captured task configuration or external dependency fingerprints differ.",
                 "Inspect the metadata changes alongside the native summary.",
             )
+        } else if hash(a).is_none() || hash(b).is_none() {
+            (
+                Rule::Unknown,
+                "The task key is unavailable.",
+                "One or both summaries lack a nonempty task hash. Missing evidence cannot establish that the key stayed the same or changed.",
+                "Capture complete native task hashes before investigating key changes or cache availability.",
+            )
         } else if !changed_dependencies.is_empty() && key_changed {
             (
                 Rule::UpstreamLink,
@@ -373,12 +388,13 @@ pub fn analyze(value: Value) -> Result<Report> {
             name: text(t, "task").unwrap_or("task".into()),
             before_status,
             after_status,
-            before_hash: text(a, "hash"),
-            after_hash: text(b, "hash"),
+            before_hash: hash(a).map(str::to_owned),
+            after_hash: hash(b).map(str::to_owned),
             duration_ms: b["execution"]["endTime"]
                 .as_f64()
                 .zip(b["execution"]["startTime"].as_f64())
-                .map(|(e, s)| (e - s).max(0.)),
+                .map(|(e, s)| e - s)
+                .filter(|d| d.is_finite() && *d >= 0.),
             changes,
             dependencies,
             changed_dependencies,
@@ -466,6 +482,53 @@ mod tests {
         let r = analyze(pair(summary("a", "x", "HIT"), summary("b", "y", "PARTIAL"))).unwrap();
         assert_eq!(r.tasks[0].after_status, CacheStatus::Unknown);
         assert_eq!(r.tasks[0].rule, Rule::Unknown);
+    }
+    #[test]
+    fn unavailable_keys_never_establish_same_key_misses_or_changes() {
+        for missing in [Value::Null, json!(""), json!(23)] {
+            for side in ["before", "after", "both"] {
+                let mut a = summary("a", "x", "HIT");
+                let mut b = summary("a", "x", "MISS");
+                if side != "after" {
+                    a["tasks"][0]["hash"] = missing.clone();
+                }
+                if side != "before" {
+                    b["tasks"][0]["hash"] = missing.clone();
+                }
+                let r = analyze(pair(a, b)).unwrap();
+                assert_eq!(r.tasks[0].rule, Rule::Unknown);
+                assert_eq!(r.tasks[0].after_status, CacheStatus::Miss);
+            }
+        }
+    }
+    #[test]
+    fn missing_upstream_hash_is_not_a_proven_changed_dependency() {
+        let mut a = summary("old", "x", "MISS");
+        let mut b = summary("new", "x", "MISS");
+        let mut upstream_a = a["tasks"][0].clone();
+        upstream_a["taskId"] = json!("lib#build");
+        upstream_a.as_object_mut().unwrap().remove("hash");
+        let mut upstream_b = upstream_a.clone();
+        upstream_b["hash"] = json!("now-known");
+        a["tasks"][0]["dependencies"] = json!(["lib#build"]);
+        b["tasks"][0]["dependencies"] = json!(["lib#build"]);
+        a["tasks"].as_array_mut().unwrap().push(upstream_a);
+        b["tasks"].as_array_mut().unwrap().push(upstream_b);
+        let r = analyze(pair(a, b)).unwrap();
+        let task = r.tasks.iter().find(|t| t.id == "web#build").unwrap();
+        assert!(task.changed_dependencies.is_empty());
+        assert_eq!(task.rule, Rule::ChangedKey);
+    }
+    #[test]
+    fn invalid_timestamp_spans_are_unavailable() {
+        for (start, end) in [(20., 10.), (-1.7e308, 1.7e308)] {
+            let mut a = summary("a", "x", "HIT");
+            a["execution"] = json!({"startTime":start,"endTime":end});
+            a["tasks"][0]["execution"] = json!({"startTime":start,"endTime":end,"exitCode":0});
+            let r = analyze(pair(a.clone(), a)).unwrap();
+            assert_eq!(r.before.duration_ms, None);
+            assert_eq!(r.tasks[0].duration_ms, None);
+        }
     }
     #[test]
     fn report_round_trips_and_rejects_other_versions() {
