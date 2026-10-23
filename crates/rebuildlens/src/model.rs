@@ -211,8 +211,8 @@ fn elapsed(v: &Value) -> Option<f64> {
     v["execution"]["endTime"]
         .as_f64()
         .zip(v["execution"]["startTime"].as_f64())
-        .map(|(e, s)| (e - s).max(0.))
-        .filter(|d| d.is_finite())
+        .map(|(e, s)| e - s)
+        .filter(|d| d.is_finite() && *d >= 0.)
 }
 fn text(v: &Value, key: &str) -> Option<String> {
     v.get(key).and_then(Value::as_str).map(str::to_owned)
@@ -572,6 +572,16 @@ mod tests {
         a["tasks"][0]["execution"]["startTime"] = json!(-1.7e308);
         a["tasks"][0]["execution"]["endTime"] = json!(1.7e308);
         let r = analyze(pair(a.clone(), a)).unwrap();
+        assert_eq!(r.tasks[0].duration_ms, None);
+    }
+    #[test]
+    fn reversed_durations_are_unavailable() {
+        let mut a = summary("a", "x", "HIT");
+        a["execution"] = json!({"startTime": 20, "endTime": 10});
+        a["tasks"][0]["execution"] = json!({"startTime": 20, "endTime": 10, "exitCode": 0});
+        let r = analyze(pair(a.clone(), a)).unwrap();
+        assert_eq!(r.before.duration_ms, None);
+        assert_eq!(r.after.duration_ms, None);
         assert_eq!(r.tasks[0].duration_ms, None);
     }
     #[test]
