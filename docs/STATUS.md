@@ -7,6 +7,7 @@ The first source preview implements a useful comparison workflow; the broader im
 - Rust CLI and bounded Turbo 2.x/schema 1 summary parser, paired-task matching, deterministic findings, JSON Schema and report contracts.
 - Changed file/dependency/configuration evidence, native dependency links, unmatched/missing evidence, actual cache outcomes, and explicit unknown causes.
 - Authenticated, Host/Origin-checked loopback server. Browser evidence imports are analysis-only and cannot execute commands.
+- [Threat model](engineering/THREAT_MODEL.md) with adversarial API/CLI tests, Fetch Metadata checks, Rust-side contract bounds on imported identifiers and terminal sanitizing.
 - React task inspector, search/filters, evidence tabs, dependency navigation, copy, reviewed JSON export, light/dark themes, keyboard and mobile layouts.
 - Matching static project site with the actual recorded explorer; README identity, contribution guide, private incubation and manual-only Pages workflow.
 - Reproducible real Turbo 2.10.13 fixture: initial build, cached unchanged build, changed-input build. Six tasks include direct changes, downstream links and unaffected cache hits.

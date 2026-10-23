@@ -27,4 +27,4 @@ schemars → json-schema-to-typescript (types) + Ajv standalone (validators), sh
 
 - Unrecognized Turbo cache status text is no longer echoed; it is reported as `UNKNOWN`. Inspect the native summary for the raw value.
 - Generated types make Rust `Option` fields optional (`durationMs?: number | null`); the UI renders them as not captured.
-- Output bounds are enforced by the browser contract, not re-checked in Rust.
+- Output bounds are enforced by the browser contract. Since #5 the engine also rejects imported identifiers over their contract bound (TRUST_HARDENING.md).
