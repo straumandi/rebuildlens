@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
+import { validateReport } from '../packages/contracts/generated/validators.js';
 const checkOnly = process.argv.includes('--check');
 const root = path.resolve(import.meta.dirname, '..');
 const temp = await mkdtemp(path.join(tmpdir(), 'rebuildlens-fixture-'));
@@ -138,6 +139,8 @@ try {
     { cwd: root, env: process.env, encoding: 'utf8', timeout: 60_000, maxBuffer: 4 * 1024 * 1024 },
   );
   const report = JSON.parse(output);
+  // The real Turbo capture must cross the Rust/browser boundary under the generated contract.
+  assert.ok(validateReport(report), JSON.stringify(validateReport.errors));
   if (checkOnly) {
     for (const rule of ['changed-input', 'upstream-link', 'reused']) {
       assert.ok(
@@ -149,6 +152,7 @@ try {
     process.exitCode = 0;
   } else {
     report.source = 'recorded real Turbo fixture';
+    assert.ok(validateReport(report), JSON.stringify(validateReport.errors));
     await writeFile(
       path.join(root, 'packages/contracts/demo.json'),
       JSON.stringify(report, null, 2) + '\n',

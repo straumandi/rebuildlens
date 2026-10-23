@@ -72,6 +72,34 @@ test('live Rust session and two-summary import', async ({ page }) => {
     await s.close();
   }
 });
+test('reports outside the contract are rejected before rendering', async ({ page }) => {
+  const s = await session();
+  const recorded: unknown = JSON.parse(await readFile('packages/contracts/demo.json', 'utf8'));
+  if (typeof recorded !== 'object' || recorded === null) throw new Error('Expected report');
+  await page.route('**/api/report', (route) =>
+    route.fulfill({ json: { ...recorded, schemaVersion: 2 } }),
+  );
+  await page.route('**/api/compare', (route) =>
+    route.fulfill({ json: { ...recorded, tasks: [{ id: 'ghost', rule: 'evicted' }] } }),
+  );
+  try {
+    await page.goto(s.url);
+    await expect(page.getByRole('alert')).toContainText(
+      'The report uses report format 2. This RebuildLens build reads format 1 only.',
+    );
+    await page.getByRole('button', { name: 'Compare builds' }).click();
+    await page.getByLabel('Before build').setInputFiles('fixtures/turbo/before.json');
+    await page.getByLabel('After build').setInputFiles('fixtures/turbo/after.json');
+    await page.getByRole('button', { name: 'Analyze evidence' }).click();
+    await expect(page.getByRole('dialog').getByRole('alert')).toContainText(
+      'The report did not match the expected format at /tasks/0',
+    );
+    await page.getByRole('button', { name: 'Close dialog' }).click();
+    await expect(page.getByText('ghost', { exact: true })).toHaveCount(0);
+  } finally {
+    await s.close();
+  }
+});
 test('site explorer, accessibility and mobile', async ({ page }) => {
   if (process.env.PREVIEW_DIR) await mkdir(process.env.PREVIEW_DIR, { recursive: true });
   await page.goto('http://127.0.0.1:5174/rebuildlens/');
