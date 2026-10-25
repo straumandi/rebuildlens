@@ -15,7 +15,7 @@ Every report's `before.capture` and `after.capture`, and every bundle's `manifes
 | `runId`, `taskCount`  | Summary run ID and number of tasks                                                                                                                                                     |
 | `completeness`        | `complete`, `partial` or `missing` for execution, cache status, task hashes, file input fingerprints, external dependency fingerprints, task graph, task definitions and global inputs |
 
-Command text, environment values and host paths are not copied into the manifest or report.
+Command text, environment values and host paths are not copied into the manifest or report. **The bundle also contains the original, unredacted `turbo-summary.json`, copied byte for byte.** That file can contain commands, environment metadata and private paths. Review the raw summary before sharing a capture directory.
 
 ## Validation before analysis
 

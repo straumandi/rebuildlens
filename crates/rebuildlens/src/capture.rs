@@ -288,6 +288,11 @@ fn bounded(field: &str, value: Option<&str>, max: usize) -> Result<()> {
     Ok(())
 }
 
+pub fn graph_present(value: &Value) -> bool {
+    value
+        .as_array()
+        .is_some_and(|edges| edges.iter().all(fingerprint_present))
+}
 pub fn fingerprint_present(value: &Value) -> bool {
     value.as_str().is_some_and(|s| !s.is_empty())
 }
@@ -402,14 +407,7 @@ pub fn describe(v: &Value) -> Result<Capture> {
             count(|t| fingerprint_present(&t["hashOfExternalDependencies"])),
             total,
         ),
-        task_graph: Completeness::of(
-            count(|t| {
-                t["dependencies"]
-                    .as_array()
-                    .is_some_and(|edges| edges.iter().all(fingerprint_present))
-            }),
-            total,
-        ),
+        task_graph: Completeness::of(count(|t| graph_present(&t["dependencies"])), total),
         task_definitions: Completeness::of(
             count(|t| t["resolvedTaskDefinition"].is_object()),
             total,

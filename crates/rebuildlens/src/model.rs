@@ -91,11 +91,11 @@ pub enum Rule {
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Run {
-    #[schemars(length(max = 1024))]
+    #[schemars(length(max = ID_MAX))]
     pub id: String,
-    #[schemars(length(max = 256))]
+    #[schemars(length(max = SHORT_MAX))]
     pub tool: String,
-    #[schemars(length(max = 256))]
+    #[schemars(length(max = SHORT_MAX))]
     pub version: String,
     #[schemars(range(min = 0))]
     pub duration_ms: Option<f64>,
@@ -113,36 +113,36 @@ pub struct Evidence {
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Difference {
-    #[schemars(length(max = 4096))]
+    #[schemars(length(max = FIELD_MAX))]
     pub field: String,
-    #[schemars(length(max = 4096))]
+    #[schemars(length(max = FIELD_MAX))]
     pub before: Option<String>,
-    #[schemars(length(max = 4096))]
+    #[schemars(length(max = FIELD_MAX))]
     pub after: Option<String>,
     pub kind: DifferenceKind,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Task {
-    #[schemars(length(max = 1024))]
+    #[schemars(length(max = ID_MAX))]
     pub id: String,
-    #[schemars(length(max = 1024))]
+    #[schemars(length(max = ID_MAX))]
     pub package: String,
-    #[schemars(length(max = 1024))]
+    #[schemars(length(max = ID_MAX))]
     pub name: String,
     pub before_status: CacheStatus,
     pub after_status: CacheStatus,
-    #[schemars(length(max = 256))]
+    #[schemars(length(max = SHORT_MAX))]
     pub before_hash: Option<String>,
-    #[schemars(length(max = 256))]
+    #[schemars(length(max = SHORT_MAX))]
     pub after_hash: Option<String>,
     #[schemars(range(min = 0))]
     pub duration_ms: Option<f64>,
-    #[schemars(length(max = 100000))]
+    #[schemars(length(max = CHANGES_MAX))]
     pub changes: Vec<Difference>,
-    #[schemars(length(max = 10000))]
+    #[schemars(length(max = DEPENDENCIES_MAX))]
     pub dependencies: Vec<String>,
-    #[schemars(length(max = 10000))]
+    #[schemars(length(max = DEPENDENCIES_MAX))]
     pub changed_dependencies: Vec<String>,
     pub rule: Rule,
     pub title: String,
@@ -164,6 +164,67 @@ pub struct Report {
     pub tasks: Vec<Task>,
     #[schemars(length(max = 20002))]
     pub warnings: Vec<String>,
+}
+/// Contract bounds in UTF-16 code units, the unit the generated browser validators measure.
+/// The schema annotations above use the same constants; `analyze` enforces them in Rust.
+pub const ID_MAX: usize = 1024;
+pub const SHORT_MAX: usize = 256;
+pub const FIELD_MAX: usize = 4096;
+pub const CHANGES_MAX: usize = 100_000;
+pub const DEPENDENCIES_MAX: usize = 10_000;
+fn utf16_len(text: &str) -> usize {
+    text.encode_utf16().count()
+}
+fn within(field: &str, value: &str, max: usize) -> Result<()> {
+    ensure!(
+        utf16_len(value) <= max,
+        "Summary field `{field}` exceeds {max} characters"
+    );
+    Ok(())
+}
+/// Rejects a comparison whose imported identifiers the report contract cannot carry.
+/// Identifiers are never shortened: a truncated task ID or hash would misidentify evidence.
+fn check_bounds(r: &Report) -> Result<()> {
+    for run in [&r.before, &r.after] {
+        within("id", &run.id, ID_MAX)?;
+        within("turboVersion", &run.version, SHORT_MAX)?;
+    }
+    for t in &r.tasks {
+        within("tasks[].taskId", &t.id, ID_MAX)?;
+        within("tasks[].package", &t.package, ID_MAX)?;
+        within("tasks[].task", &t.name, ID_MAX)?;
+        for hash in [&t.before_hash, &t.after_hash].into_iter().flatten() {
+            within("tasks[].hash", hash, SHORT_MAX)?;
+        }
+        ensure!(
+            t.changes.len() <= CHANGES_MAX,
+            "Task {} has more than {CHANGES_MAX} changed inputs",
+            t.id
+        );
+        for d in &t.changes {
+            within("tasks[].inputs key", &d.field, FIELD_MAX)?;
+            for value in [&d.before, &d.after].into_iter().flatten() {
+                within("tasks[].inputs value", value, FIELD_MAX)?;
+            }
+        }
+        ensure!(
+            t.dependencies.len() <= DEPENDENCIES_MAX,
+            "Task {} lists more than {DEPENDENCIES_MAX} dependencies",
+            t.id
+        );
+        for d in &t.dependencies {
+            within("tasks[].dependencies", d, ID_MAX)?;
+        }
+    }
+    Ok(())
+}
+/// Elapsed time from summary timestamps; overflowing or reversed spans become unavailable.
+fn elapsed(v: &Value) -> Option<f64> {
+    v["execution"]["endTime"]
+        .as_f64()
+        .zip(v["execution"]["startTime"].as_f64())
+        .map(|(e, s)| e - s)
+        .filter(|d| d.is_finite() && *d >= 0.)
 }
 fn text(v: &Value, key: &str) -> Option<String> {
     v.get(key).and_then(Value::as_str).map(str::to_owned)
@@ -216,6 +277,13 @@ fn changed_map(a: &Value, b: &Value, key: &str, kind: DifferenceKind, out: &mut 
         }
     }
 }
+// Compare keys only when both summaries supply nonempty string fingerprints.
+fn hash(v: &Value) -> Option<&str> {
+    v["hash"].as_str().filter(|key| !key.is_empty())
+}
+fn key_changed(a: &Value, b: &Value) -> bool {
+    hash(a).zip(hash(b)).is_some_and(|(a, b)| a != b)
+}
 fn run(v: &Value, recording: Option<Recording>) -> Result<Run> {
     let mut capture = capture::describe(v)?;
     if recording.is_some() {
@@ -225,11 +293,7 @@ fn run(v: &Value, recording: Option<Recording>) -> Result<Run> {
         id: text(v, "id").unwrap_or("unnamed".into()),
         tool: "Turborepo task cache".into(),
         version: text(v, "turboVersion").unwrap_or_default(),
-        duration_ms: v["execution"]["endTime"]
-            .as_f64()
-            .zip(v["execution"]["startTime"].as_f64())
-            .map(|(e, s)| e - s)
-            .filter(|d| d.is_finite() && *d >= 0.),
+        duration_ms: elapsed(v),
         capture,
         recording,
     })
@@ -308,11 +372,7 @@ pub fn analyze_evidence(before: Evidence, after: Evidence) -> Result<Report> {
     // Only two recorded hashes can show a change; a missing hash is unknown, not different.
     let changed_ids: BTreeSet<_> = bm
         .iter()
-        .filter(|(id, t)| {
-            am.get(*id).is_some_and(|p| {
-                matches!((p["hash"].as_str(), t["hash"].as_str()), (Some(x), Some(y)) if !x.is_empty() && !y.is_empty() && x != y)
-            })
-        })
+        .filter(|(id, t)| am.get(*id).is_some_and(|p| key_changed(p, t)))
         .map(|(id, _)| id.clone())
         .collect();
     let mut tasks = Vec::new();
@@ -351,7 +411,12 @@ pub fn analyze_evidence(before: Evidence, after: Evidence) -> Result<Report> {
                 kind: DifferenceKind::Configuration,
             });
         }
-        if let (Some(x), Some(y)) = (a["dependencies"].as_array(), b["dependencies"].as_array()) {
+        if capture::graph_present(&a["dependencies"]) && capture::graph_present(&b["dependencies"])
+        {
+            let (x, y) = (
+                a["dependencies"].as_array().unwrap(),
+                b["dependencies"].as_array().unwrap(),
+            );
             let names = |list: &Vec<Value>| -> BTreeSet<String> {
                 list.iter()
                     .filter_map(Value::as_str)
@@ -388,7 +453,7 @@ pub fn analyze_evidence(before: Evidence, after: Evidence) -> Result<Report> {
             capture::fingerprint_present(&a["hash"]) && capture::fingerprint_present(&b["hash"]);
         let inputs_known =
             capture::inputs_present(&a["inputs"]) && capture::inputs_present(&b["inputs"]);
-        let key_changed = hashes_known && a["hash"] != b["hash"];
+        let key_changed = key_changed(a, b);
         let files = changes
             .iter()
             .filter(|c| c.kind == DifferenceKind::File)
@@ -482,13 +547,9 @@ pub fn analyze_evidence(before: Evidence, after: Evidence) -> Result<Report> {
             name: text(t, "task").unwrap_or("task".into()),
             before_status,
             after_status,
-            before_hash: text(a, "hash"),
-            after_hash: text(b, "hash"),
-            duration_ms: b["execution"]["endTime"]
-                .as_f64()
-                .zip(b["execution"]["startTime"].as_f64())
-                .map(|(e, s)| e - s)
-                .filter(|d| d.is_finite() && *d >= 0.),
+            before_hash: hash(a).map(str::to_owned),
+            after_hash: hash(b).map(str::to_owned),
+            duration_ms: elapsed(b),
             changes,
             dependencies,
             changed_dependencies,
@@ -502,7 +563,7 @@ pub fn analyze_evidence(before: Evidence, after: Evidence) -> Result<Report> {
         });
     }
     tasks.sort_by_key(|t| (t.rule == Rule::Reused, t.changes.is_empty(), t.id.clone()));
-    Ok(Report {
+    let report = Report {
         schema_version: ReportVersion,
         product: "RebuildLens".into(),
         source: "imported Turbo summaries".into(),
@@ -510,7 +571,9 @@ pub fn analyze_evidence(before: Evidence, after: Evidence) -> Result<Report> {
         after: after_run,
         tasks,
         warnings,
-    })
+    };
+    check_bounds(&report)?;
+    Ok(report)
 }
 #[cfg(test)]
 mod tests {
@@ -672,6 +735,27 @@ mod tests {
         assert_eq!(web.changed_dependencies, ["lib#build"]);
     }
     #[test]
+    fn invalid_graph_entries_do_not_establish_removed_edges() {
+        for invalid in [json!([null]), json!([""]), json!([23]), Value::Null] {
+            let mut a = summary("a", "x", "MISS");
+            a["tasks"][0]["dependencies"] = json!(["lib#build"]);
+            let mut b = a.clone();
+            b["tasks"][0]["dependencies"] = invalid;
+            let r = analyze(pair(a, b)).unwrap();
+            assert!(
+                !r.tasks[0]
+                    .changes
+                    .iter()
+                    .any(|c| c.field.starts_with("Upstream tasks"))
+            );
+            assert_ne!(r.tasks[0].rule, Rule::ChangedMetadata);
+            assert_ne!(
+                r.after.capture.completeness.task_graph,
+                capture::Completeness::Complete
+            );
+        }
+    }
+    #[test]
     fn task_graph_changes_are_recorded_differences() {
         let r = analyze(pair(
             two_tasks(Some("l"), &[]),
@@ -720,6 +804,53 @@ mod tests {
         assert_eq!(r.tasks[0].rule, Rule::Unknown);
     }
     #[test]
+    fn unavailable_keys_never_establish_same_key_misses_or_changes() {
+        for missing in [Value::Null, json!(""), json!(23)] {
+            for side in ["before", "after", "both"] {
+                let mut a = summary("a", "x", "HIT");
+                let mut b = summary("a", "x", "MISS");
+                if side != "after" {
+                    a["tasks"][0]["hash"] = missing.clone();
+                }
+                if side != "before" {
+                    b["tasks"][0]["hash"] = missing.clone();
+                }
+                let r = analyze(pair(a, b)).unwrap();
+                assert_eq!(r.tasks[0].rule, Rule::MissingEvidence);
+                assert_eq!(r.tasks[0].after_status, CacheStatus::Miss);
+            }
+        }
+    }
+    #[test]
+    fn missing_upstream_hash_is_not_a_proven_changed_dependency() {
+        let mut a = summary("old", "x", "MISS");
+        let mut b = summary("new", "x", "MISS");
+        let mut upstream_a = a["tasks"][0].clone();
+        upstream_a["taskId"] = json!("lib#build");
+        upstream_a.as_object_mut().unwrap().remove("hash");
+        let mut upstream_b = upstream_a.clone();
+        upstream_b["hash"] = json!("now-known");
+        a["tasks"][0]["dependencies"] = json!(["lib#build"]);
+        b["tasks"][0]["dependencies"] = json!(["lib#build"]);
+        a["tasks"].as_array_mut().unwrap().push(upstream_a);
+        b["tasks"].as_array_mut().unwrap().push(upstream_b);
+        let r = analyze(pair(a, b)).unwrap();
+        let task = r.tasks.iter().find(|t| t.id == "web#build").unwrap();
+        assert!(task.changed_dependencies.is_empty());
+        assert_eq!(task.rule, Rule::ChangedKey);
+    }
+    #[test]
+    fn invalid_timestamp_spans_are_unavailable() {
+        for (start, end) in [(20., 10.), (-1.7e308, 1.7e308)] {
+            let mut a = summary("a", "x", "HIT");
+            a["execution"] = json!({"startTime":start,"endTime":end});
+            a["tasks"][0]["execution"] = json!({"startTime":start,"endTime":end,"exitCode":0});
+            let r = analyze(pair(a.clone(), a)).unwrap();
+            assert_eq!(r.before.duration_ms, None);
+            assert_eq!(r.tasks[0].duration_ms, None);
+        }
+    }
+    #[test]
     fn report_round_trips_and_rejects_other_versions() {
         let value = serde_json::to_value(
             analyze(pair(summary("a", "x", "HIT"), summary("b", "y", "MISS"))).unwrap(),
@@ -739,5 +870,102 @@ mod tests {
         let mut unknown = value;
         unknown["tasks"][0]["cacheKey"] = json!("x");
         assert!(serde_json::from_value::<Report>(unknown).is_err());
+    }
+    #[test]
+    fn oversized_identifiers_are_rejected_not_shortened() {
+        let mut a = summary("a", "x", "HIT");
+        a["tasks"][0]["package"] = json!("p".repeat(ID_MAX + 1));
+        let error = analyze(pair(a.clone(), a)).unwrap_err().to_string();
+        assert!(
+            error.contains("tasks[].package is longer than 1024"),
+            "{error}"
+        );
+        let mut hash = summary("a", "x", "HIT");
+        hash["tasks"][0]["hash"] = json!("h".repeat(SHORT_MAX + 1));
+        assert!(analyze(pair(hash.clone(), hash)).is_err());
+        let mut path = summary("a", "x", "HIT");
+        let mut b = summary("b", "y", "MISS");
+        b["tasks"][0]["inputs"] = json!({ "𝒳".repeat(FIELD_MAX / 2 + 1): "y" });
+        path["tasks"][0]["inputs"] = json!({});
+        assert!(
+            analyze(pair(path, b)).is_err(),
+            "UTF-16 length, not chars, is bounded"
+        );
+        let mut deps = summary("a", "x", "HIT");
+        deps["tasks"][0]["dependencies"] = json!(vec!["d"; DEPENDENCIES_MAX + 1]);
+        assert!(analyze(pair(deps.clone(), deps)).is_err());
+    }
+    #[test]
+    fn overflowing_durations_are_unavailable() {
+        let mut a = summary("a", "x", "HIT");
+        a["tasks"][0]["execution"]["startTime"] = json!(-1.7e308);
+        a["tasks"][0]["execution"]["endTime"] = json!(1.7e308);
+        let r = analyze(pair(a.clone(), a)).unwrap();
+        assert_eq!(r.tasks[0].duration_ms, None);
+    }
+    #[test]
+    fn reversed_durations_are_unavailable() {
+        let mut a = summary("a", "x", "HIT");
+        a["execution"] = json!({"startTime": 20, "endTime": 10});
+        a["tasks"][0]["execution"] = json!({"startTime": 20, "endTime": 10, "exitCode": 0});
+        let r = analyze(pair(a.clone(), a)).unwrap();
+        assert_eq!(r.before.duration_ms, None);
+        assert_eq!(r.after.duration_ms, None);
+        assert_eq!(r.tasks[0].duration_ms, None);
+    }
+    #[test]
+    fn schema_uses_the_enforced_bounds() {
+        let schema = serde_json::to_value(schemars::schema_for!(Report)).unwrap();
+        let task = &schema["$defs"]["Task"]["properties"];
+        assert_eq!(task["id"]["maxLength"], ID_MAX);
+        assert_eq!(task["beforeHash"]["maxLength"], SHORT_MAX);
+        assert_eq!(task["changes"]["maxItems"], CHANGES_MAX);
+        assert_eq!(task["dependencies"]["maxItems"], DEPENDENCIES_MAX);
+        let diff = &schema["$defs"]["Difference"]["properties"];
+        assert_eq!(diff["field"]["maxLength"], FIELD_MAX);
+    }
+    fn leaf() -> impl proptest::strategy::Strategy<Value = Value> {
+        use proptest::prelude::*;
+        prop_oneof![
+            Just(Value::Null),
+            any::<bool>().prop_map(Value::from),
+            any::<i64>().prop_map(Value::from),
+            any::<f64>().prop_map(Value::from),
+            ".{0,24}".prop_map(Value::from),
+            proptest::collection::vec(".{0,8}".prop_map(Value::from), 0..4).prop_map(Value::Array),
+            proptest::collection::btree_map(".{0,8}", ".{0,8}".prop_map(Value::from), 0..4)
+                .prop_map(|m| Value::Object(m.into_iter().collect())),
+        ]
+    }
+    proptest::proptest! {
+        // Imported summaries are untrusted: any field mutation either fails with an error or
+        // yields a report within the contract whose unknown evidence never becomes a HIT.
+        #[test]
+        fn mutated_summaries_never_panic_or_escape_bounds(
+            side in proptest::sample::select(vec!["before", "after"]),
+            field in proptest::sample::select(vec![
+                "taskId", "task", "package", "hash", "inputs", "cache", "execution",
+                "dependencies", "hashOfExternalDependencies", "resolvedTaskDefinition",
+            ]),
+            value in leaf(),
+            top in proptest::sample::select(vec!["id", "turboVersion", "version", "tasks", "globalCacheInputs"]),
+            top_value in leaf(),
+            mutate_top in proptest::bool::ANY,
+        ) {
+            let mut input = pair(summary("a", "x", "HIT"), summary("b", "y", "MISS"));
+            input[side]["tasks"][0][field] = value;
+            if mutate_top {
+                input[side][top] = top_value;
+            }
+            if let Ok(report) = analyze(input) {
+                proptest::prop_assert!(check_bounds(&report).is_ok());
+                for t in &report.tasks {
+                    proptest::prop_assert!(t.duration_ms.is_none_or(|d| d.is_finite() && d >= 0.));
+                    if t.rule == Rule::Reused {
+                        proptest::prop_assert_eq!(t.after_status, CacheStatus::Hit);
+                    }
+                }
+            }
+        }
     }
 }
