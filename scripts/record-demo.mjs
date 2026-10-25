@@ -193,6 +193,50 @@ try {
     );
     assert.equal(bundled.status, 0, bundled.stderr);
     assert.deepEqual(JSON.parse(bundled.stdout).tasks, report.tasks);
+    // `record` runs the real build unchanged and captures Turbo's summary through
+    // TURBO_RUN_SUMMARY, with no --summarize argument.
+    process.env.TURBO_TELEMETRY_DISABLED = '1';
+    const record = (name) =>
+      rebuildlens(
+        'record',
+        '--output',
+        path.join(temp, name),
+        '--cwd',
+        temp,
+        '--trust',
+        '--',
+        turbo,
+        'run',
+        'build',
+        'test',
+        '--cache=local:rw',
+        '--ui=stream',
+      );
+    const unchanged = record('first.recording');
+    assert.equal(unchanged.status, 0, unchanged.stderr);
+    await put('packages/shared/src/index.js', "export const name = 'shared-v3';\n");
+    const changed = record('second.recording');
+    assert.equal(changed.status, 0, changed.stderr);
+    const recorded = rebuildlens(
+      'compare',
+      path.join(temp, 'first.recording'),
+      path.join(temp, 'second.recording'),
+      '--json',
+    );
+    assert.equal(recorded.status, 0, recorded.stderr);
+    const recordedReport = JSON.parse(recorded.stdout);
+    assert.ok(validateReport(recordedReport), JSON.stringify(validateReport.errors));
+    assert.equal(recordedReport.after.capture.origin, 'recorded');
+    assert.equal(recordedReport.after.recording.status, 'completed');
+    assert.equal(recordedReport.after.recording.exitCode, 0);
+    for (const rule of ['changed-input', 'upstream-link', 'reused'])
+      assert.ok(
+        recordedReport.tasks.some((t) => t.rule === rule),
+        `recorded builds show ${rule}`,
+      );
+    console.log(
+      'Verified `rebuildlens record` captures real Turbo builds without changing arguments.',
+    );
     console.log(`Verified real Turbo ${before.turboVersion} cached/changed/upstream evidence.`);
     console.log('Verified real dry-run JSON is refused and capture bundles reopen unchanged.');
     process.exitCode = 0;

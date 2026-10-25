@@ -66,13 +66,19 @@ cargo run -- compare before.json after.json --open
 cargo run -- compare before.json after.json --json
 cargo run -- compare before.json after.json --output report.html --html
 
+# Or let RebuildLens run each build unchanged and capture it (macOS/Linux)
+cargo run -- record --output before.capture --trust -- pnpm turbo run build
+# make the change you want to investigate
+cargo run -- record --output after.capture --trust -- pnpm turbo run build
+cargo run -- compare before.capture after.capture --open
+
 # Keep each summary with a provenance manifest; compare accepts the bundles too
 cargo run -- capture before.json --output before.capture
 cargo run -- capture after.json --output after.capture
 cargo run -- compare before.capture after.capture
 ```
 
-A capture bundle is a new directory holding the unchanged Turbo summary and a `manifest.json` written last. The manifest records the producer, adapter and Turbo version, that the evidence is an imported summary, and how complete each kind of evidence is. An interrupted capture has no manifest and is refused, and existing paths are never replaced. Dry-run JSON (`--dry=json`) is refused as evidence that a build ran. Builds that share no tasks are not comparable. Missing hashes or fingerprints stay unknown instead of being treated as unchanged. See [capture evidence](docs/CAPTURE.md).
+A capture bundle is a new directory holding the unchanged Turbo summary and a `manifest.json` written last. The manifest records the producer, adapter and Turbo version, that the evidence is an imported summary, and how complete each kind of evidence is. An interrupted capture has no manifest and is refused, and existing paths are never replaced. Dry-run JSON (`--dry=json`) is refused as evidence that a build ran. Builds that share no tasks are not comparable. Missing hashes or fingerprints stay unknown instead of being treated as unchanged. `record` runs your command exactly as given (no shell) with `TURBO_RUN_SUMMARY=true`, streams its output, keeps the first 1 MiB of each log, and records the exit status, timing, git revision and a command fingerprint. It does not store the command text. It exits with the build's own code if the build fails, 130 when cancelled, 124 on `--timeout`, and 2 when no comparable evidence was captured. Ctrl+C interrupts only the processes the build started and forces them to stop after `--grace` seconds. See [capture evidence](docs/CAPTURE.md).
 
 `--no-browser` prints the local session link; `--port` selects a port (random by default). Local sessions accept new summary pairs through the browser; imported commands never execute. HTML export is a self-contained, readable JSON evidence document. Existing output files are not overwritten.
 

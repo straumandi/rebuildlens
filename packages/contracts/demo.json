@@ -32,7 +32,8 @@
         "taskDefinitions": "complete",
         "globalInputs": "complete"
       }
-    }
+    },
+    "recording": null
   },
   "after": {
     "id": "3LC12OMhwdeh08Z83yD9AmN6oUh",
@@ -64,7 +65,8 @@
         "taskDefinitions": "complete",
         "globalInputs": "complete"
       }
-    }
+    },
+    "recording": null
   },
   "tasks": [
     {

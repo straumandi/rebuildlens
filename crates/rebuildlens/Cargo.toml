@@ -18,7 +18,7 @@ uuid = { version = "1", features = ["v4"] }
 schemars = "1"
 
 [target.'cfg(unix)'.dependencies]
-# Nonblocking, no-follow opens for untrusted regular evidence files.
+# Signals the recorded build's own process group (killpg semantics) for cancellation.
 libc = "0.2"
 [dev-dependencies]
 proptest = "1"

@@ -219,10 +219,11 @@
       ]
     },
     "EvidenceOrigin": {
-      "description": "Where the evidence came from. An imported summary carries Turbo's own assertions about the\nbuild; RebuildLens did not observe that build itself.",
+      "description": "Where the evidence came from. An imported summary carries Turbo's own assertions about the\nbuild; RebuildLens did not observe that build itself.\n\nA recorded capture means RebuildLens ran the command and observed its exit status and\ntiming itself; the task data is still Turbo's own summary.",
       "type": "string",
       "enum": [
-        "imported-summary"
+        "imported-summary",
+        "recorded"
       ]
     },
     "Producer": {
@@ -241,6 +242,115 @@
       "required": [
         "name",
         "version"
+      ]
+    },
+    "Recording": {
+      "description": "What RebuildLens observed while running a build. Command text is not stored: the program\nname, argument count and a fingerprint identify it without copying secrets in arguments.",
+      "type": "object",
+      "properties": {
+        "argumentCount": {
+          "type": "integer",
+          "format": "uint",
+          "maximum": 100000,
+          "minimum": 0
+        },
+        "commandFingerprint": {
+          "description": "FNV-1a 64-bit of the NUL-joined argv: equal for the same command, not a secret digest.",
+          "type": "string",
+          "maxLength": 16
+        },
+        "dirty": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "endedAtMs": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "exitCode": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32",
+          "maximum": 2147483647,
+          "minimum": -2147483648
+        },
+        "logsTruncated": {
+          "type": "boolean"
+        },
+        "program": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "revision": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64
+        },
+        "signal": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "startedAtMs": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "status": {
+          "$ref": "#/$defs/RecordingStatus"
+        },
+        "stderrBytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "stdoutBytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "program",
+        "argumentCount",
+        "commandFingerprint",
+        "startedAtMs",
+        "endedAtMs",
+        "status",
+        "stdoutBytes",
+        "stderrBytes",
+        "logsTruncated"
+      ]
+    },
+    "RecordingStatus": {
+      "description": "How a recorded build ended. Only `completed` is a full, uninterrupted build.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "completed",
+            "build-failed",
+            "cancelled",
+            "timed-out"
+          ]
+        },
+        {
+          "description": "The build could not be stopped within the bounded fallback.",
+          "type": "string",
+          "const": "stop-failed"
+        }
       ]
     },
     "Rule": {
@@ -277,6 +387,17 @@
         "id": {
           "type": "string",
           "maxLength": 1024
+        },
+        "recording": {
+          "description": "What RebuildLens observed when it ran this build itself; absent for imported summaries.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Recording"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "tool": {
           "type": "string",

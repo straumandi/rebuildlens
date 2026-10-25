@@ -44,10 +44,131 @@ impl JsonSchema for CaptureVersion {
 
 /// Where the evidence came from. An imported summary carries Turbo's own assertions about the
 /// build; RebuildLens did not observe that build itself.
+///
+/// A recorded capture means RebuildLens ran the command and observed its exit status and
+/// timing itself; the task data is still Turbo's own summary.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum EvidenceOrigin {
     ImportedSummary,
+    Recorded,
+}
+/// How a recorded build ended. Only `completed` is a full, uninterrupted build.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum RecordingStatus {
+    Completed,
+    BuildFailed,
+    Cancelled,
+    TimedOut,
+    /// The build could not be stopped within the bounded fallback.
+    StopFailed,
+}
+impl RecordingStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Completed => "completed",
+            Self::BuildFailed => "build failed",
+            Self::Cancelled => "cancelled",
+            Self::TimedOut => "timed out",
+            Self::StopFailed => "could not be stopped",
+        }
+    }
+}
+/// What RebuildLens observed while running a build. Command text is not stored: the program
+/// name, argument count and a fingerprint identify it without copying secrets in arguments.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Recording {
+    #[schemars(length(max = 256))]
+    pub program: String,
+    #[schemars(range(max = 100_000))]
+    pub argument_count: usize,
+    /// FNV-1a 64-bit of the NUL-joined argv: equal for the same command, not a secret digest.
+    #[schemars(length(max = 16))]
+    pub command_fingerprint: String,
+    #[schemars(length(max = 64))]
+    pub revision: Option<String>,
+    pub dirty: Option<bool>,
+    pub started_at_ms: u64,
+    pub ended_at_ms: u64,
+    #[schemars(range(min = i32::MIN, max = i32::MAX))]
+    pub exit_code: Option<i32>,
+    #[schemars(range(min = 0, max = 255))]
+    pub signal: Option<i32>,
+    pub status: RecordingStatus,
+    pub stdout_bytes: u64,
+    pub stderr_bytes: u64,
+    pub logs_truncated: bool,
+}
+impl Recording {
+    pub fn validate(&self) -> Result<()> {
+        ensure!(
+            !self.program.is_empty() && self.program.encode_utf16().count() <= 256,
+            "Recording program exceeds256 characters or is empty"
+        );
+        ensure!(
+            self.argument_count <= 100000,
+            "Recording argument count exceeds100000"
+        );
+        ensure!(
+            self.command_fingerprint.len() == 16
+                && self
+                    .command_fingerprint
+                    .bytes()
+                    .all(|b| b.is_ascii_hexdigit()),
+            "Invalid recording command fingerprint"
+        );
+        ensure!(
+            self.revision.as_ref().is_none_or(|r| !r.is_empty()
+                && r.len() <= 64
+                && r.bytes().all(|b| b.is_ascii_hexdigit())),
+            "Invalid recording revision"
+        );
+        ensure!(
+            self.ended_at_ms >= self.started_at_ms,
+            "Recording ends before it starts"
+        );
+        ensure!(
+            self.signal.is_none_or(|s| (1..=255).contains(&s)),
+            "Invalid recording signal"
+        );
+        ensure!(
+            self.exit_code.is_none_or(|c| (0..=255).contains(&c)),
+            "Invalid recording exit code"
+        );
+        ensure!(
+            self.signal.is_none() || self.exit_code.is_none(),
+            "Recording has both signal and exit code"
+        );
+        match self.status {
+            RecordingStatus::Completed => ensure!(
+                self.exit_code == Some(0) && self.signal.is_none(),
+                "Completed recording has no successful build exit"
+            ),
+            RecordingStatus::BuildFailed => ensure!(
+                self.exit_code.is_some_and(|c| c != 0) || self.signal.is_some(),
+                "Failed recording has no failed exit"
+            ),
+            _ => {}
+        }
+        Ok(())
+    }
+}
+/// Stable identity for a command line without storing it.
+pub fn fingerprint(argv: &[String]) -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for (i, arg) in argv.iter().enumerate() {
+        if i > 0 {
+            hash ^= 0;
+            hash = hash.wrapping_mul(0x0100_0000_01b3);
+        }
+        for byte in arg.as_bytes() {
+            hash ^= u64::from(*byte);
+            hash = hash.wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    format!("{hash:016x}")
 }
 /// How much of one kind of evidence is present across the captured tasks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -370,6 +491,20 @@ mod tests {
     fn summary() -> Value {
         json!({"version":"1","turboVersion":"2.10.13","id":"run","execution":{"startTime":1,"endTime":2,"command":"turbo run build","repoPath":"."},"globalCacheInputs":{},
             "tasks":[{"taskId":"web#build","task":"build","package":"web","hash":"a","inputs":{"src/a.ts":"x"},"hashOfExternalDependencies":"d","resolvedTaskDefinition":{},"cache":{"status":"HIT"},"execution":{"startTime":1,"endTime":2,"exitCode":0},"dependencies":[]}]})
+    }
+    #[test]
+    fn command_fingerprints_separate_arguments_and_are_stable() {
+        let argv = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            fingerprint(&argv(&["turbo", "run", "build"])),
+            fingerprint(&argv(&["turbo", "run", "build"]))
+        );
+        assert_ne!(
+            fingerprint(&argv(&["turbo", "run", "build"])),
+            fingerprint(&argv(&["turbo", "runbuild"]))
+        );
+        assert_eq!(fingerprint(&argv(&[""])), "cbf29ce484222325");
+        assert_eq!(fingerprint(&argv(&["a"])).len(), 16);
     }
     #[test]
     fn invalid_values_are_missing_and_duplicate_identities_are_refused() {

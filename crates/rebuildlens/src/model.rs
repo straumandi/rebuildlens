@@ -1,4 +1,4 @@
-use crate::capture::{self, Capture};
+use crate::capture::{self, Capture, EvidenceOrigin, Recording, RecordingStatus};
 use anyhow::{Context, Result, ensure};
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -101,6 +101,14 @@ pub struct Run {
     pub duration_ms: Option<f64>,
     /// Provenance and per-capability completeness of this build's evidence.
     pub capture: Capture,
+    /// What RebuildLens observed when it ran this build itself; absent for imported summaries.
+    pub recording: Option<Recording>,
+}
+/// One build's evidence: Turbo's summary, plus RebuildLens's own observations if it recorded
+/// the build.
+pub struct Evidence {
+    pub summary: Value,
+    pub recording: Option<Recording>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -276,13 +284,18 @@ fn hash(v: &Value) -> Option<&str> {
 fn key_changed(a: &Value, b: &Value) -> bool {
     hash(a).zip(hash(b)).is_some_and(|(a, b)| a != b)
 }
-fn run(v: &Value) -> Result<Run> {
+fn run(v: &Value, recording: Option<Recording>) -> Result<Run> {
+    let mut capture = capture::describe(v)?;
+    if recording.is_some() {
+        capture.origin = EvidenceOrigin::Recorded;
+    }
     Ok(Run {
         id: text(v, "id").unwrap_or("unnamed".into()),
         tool: "Turborepo task cache".into(),
         version: text(v, "turboVersion").unwrap_or_default(),
         duration_ms: elapsed(v),
-        capture: capture::describe(v)?,
+        capture,
+        recording,
     })
 }
 /// Keeps a joined list within the report's 4096-character difference bound.
@@ -301,15 +314,45 @@ fn joined(items: &[&str]) -> String {
     }
     text
 }
-pub fn analyze(value: Value) -> Result<Report> {
-    let a = &value["before"];
-    let b = &value["after"];
+/// Analyzes two imported summaries (`{"before": …, "after": …}`), as the local API receives them.
+pub fn analyze(mut value: Value) -> Result<Report> {
+    analyze_evidence(
+        Evidence {
+            summary: value["before"].take(),
+            recording: None,
+        },
+        Evidence {
+            summary: value["after"].take(),
+            recording: None,
+        },
+    )
+}
+pub fn analyze_evidence(before: Evidence, after: Evidence) -> Result<Report> {
+    let a = &before.summary;
+    let b = &after.summary;
     let am = task_map(a)?;
     let bm = task_map(b)?;
     let comparability = capture::comparability(a, b)?;
-    let (before_run, after_run) = (run(a)?, run(b)?);
+    let (before_run, after_run) = (run(a, before.recording)?, run(b, after.recording)?);
     let mut warnings=vec!["Task cache evidence only. Inner Next.js compiler/runtime caches were not observed. Input fingerprints do not reveal file text or prove an input is unnecessary.".into()];
     warnings.extend(comparability);
+    for (label, r) in [("First", &before_run), ("Second", &after_run)] {
+        if let Some(recording) = &r.recording
+            && recording.status != RecordingStatus::Completed
+        {
+            warnings.push(format!(
+                "{label} build {} under RebuildLens recording. Its summary covers only what Turbo recorded before it ended.",
+                recording.status.as_str()
+            ));
+        }
+    }
+    if let (Some(x), Some(y)) = (&before_run.recording, &after_run.recording)
+        && x.command_fingerprint != y.command_fingerprint
+    {
+        warnings.push(
+            "The recorded builds ran different command lines (text not stored). Compare builds of the same command.".into(),
+        );
+    }
     for (label, capture) in [
         ("First", &before_run.capture),
         ("Second", &after_run.capture),
