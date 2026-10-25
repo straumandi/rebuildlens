@@ -249,12 +249,16 @@ try {
   );
   const priorRuns = new Set(await readdir(path.join(temp, '.turbo/runs')));
   const interrupted = await new Promise((resolve, reject) => {
-    const child = spawn(turbo, ['run', 'build', '--summarize', '--cache=local:rw', '--ui=stream'], {
-      cwd: temp,
-      env: { ...env, FIXTURE_WAIT: '1' },
-      detached: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    const child = spawn(
+      turbo,
+      ['run', 'build', '--summarize', '--cache=local:rw', '--ui=stream', '--log-order=stream'],
+      {
+        cwd: temp,
+        env: { ...env, FIXTURE_WAIT: '1' },
+        detached: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
     let output = '',
       signalled = false;
     const timer = setTimeout(() => {

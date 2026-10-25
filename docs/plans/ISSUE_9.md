@@ -42,3 +42,7 @@ npm-launched fixture. The waiting fixture now registers an explicit SIGINT handl
 before its ready marker. The owned process-group interrupt and the10s deadline
 remain unchanged; timeout failures include bounded native output for diagnosis.
 Local baseline passed; this requires a fresh Linux CI run before merge.
+The diagnostic CI rerun showed no ready marker: GitHub Actions makes Turbo's auto
+log order grouped even with --ui=stream. Cancellation now explicitly requests
+--log-order=stream, so the ready marker is observable before the waiting task ends.
+The unchanged14-run corpus and SIGINT case pass with CI=true GITHUB_ACTIONS=true.
