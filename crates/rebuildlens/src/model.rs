@@ -551,6 +551,11 @@ pub fn analyze_evidence(before: Evidence, after: Evidence) -> Result<Report> {
                 "{id}: file fingerprints unavailable in one or both summaries."
             ));
         }
+        if paired && !hashes_known {
+            task_warnings.push(format!(
+                "{id}: task hash unavailable in one or both summaries."
+            ));
+        }
         if after_status == CacheStatus::Hit
             && b["execution"]["exitCode"]
                 .as_i64()
@@ -872,6 +877,27 @@ mod tests {
             assert_eq!(r.before.duration_ms, None);
             assert_eq!(r.tasks[0].duration_ms, None);
         }
+    }
+    #[test]
+    fn known_input_change_explains_a_miss_but_a_missing_hash_stays_visible() {
+        let a = summary("a", "x", "MISS");
+        let mut b = summary("b", "y", "MISS");
+        b["tasks"][0].as_object_mut().unwrap().remove("hash");
+        let r = analyze(pair(a, b)).unwrap();
+        let task = &r.tasks[0];
+        assert_eq!(task.rule, Rule::ChangedInput);
+        assert_eq!(task.after_hash, None);
+        assert!(task.changed_dependencies.is_empty());
+        assert!(
+            r.warnings
+                .iter()
+                .any(|w| w.contains("web#build: task hash unavailable"))
+        );
+        assert!(
+            r.warnings
+                .iter()
+                .any(|w| w.starts_with("Second build: task hashes are"))
+        );
     }
     #[test]
     fn missing_values_never_become_changed_values_or_keys() {

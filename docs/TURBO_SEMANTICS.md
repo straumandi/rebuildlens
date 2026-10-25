@@ -30,7 +30,9 @@ exit convention is invented here.
 Status precedence is unmatched, native HIT, native failure, unavailable outcome,
 known paired input/metadata differences, missing evidence, then the key-based rules.
 Independent known differences remain displayed on an unknown/HIT/failed finding. A missing prior or
-current hash cannot create a changed key or upstream link. New/deleted edges are
+current hash cannot create a changed key or upstream link. A known paired input change still
+explains a miss when a hash is absent; the missing hash stays visible as a
+per-task warning. New/deleted edges are
 visible changed-metadata differences; only edges present in both captures support
 an upstream link. Cycles do not trigger recursive cause traversal or invent propagation.
 
