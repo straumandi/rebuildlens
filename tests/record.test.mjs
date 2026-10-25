@@ -3,7 +3,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+  mkdirSync,
+  copyFileSync,
+  symlinkSync,
+} from 'node:fs';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { validateReport } from '../packages/contracts/generated/validators.js';
@@ -177,5 +187,121 @@ test('a build that exceeds --timeout is stopped and recorded as timed out', asyn
     assert.equal(alive(r.grandchild), false);
   } finally {
     rmSync(r.dir, { recursive: true, force: true });
+  }
+});
+
+test('signal status, Unicode capture errors and ordinary-exit descendants are handled', () => {
+  const dir = workspace();
+  try {
+    const signalled = spawnSync(bin, [...args(dir, 'signal'), 'signalled'], {
+      encoding: 'utf8',
+      timeout: 15000,
+    });
+    assert.equal(signalled.status, 143, signalled.stderr);
+    const unicode = spawnSync(bin, [...args(dir, 'unicode'), 'unicode'], {
+      encoding: 'utf8',
+      timeout: 15000,
+    });
+    assert.equal(unicode.status, 2, unicode.stderr);
+    assert.match(manifest(dir, 'unicode').missingReason, /could not be used/);
+    const orphan = spawnSync(bin, [...args(dir, 'orphan'), 'orphan'], {
+      encoding: 'utf8',
+      timeout: 15000,
+    });
+    assert.equal(orphan.status, 2, orphan.stderr);
+    assert.equal(alive(Number(readFileSync(path.join(dir, 'grandchild.pid'), 'utf8'))), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('new summaries from another process are never attributed to a silent owned command', async () => {
+  const dir = workspace();
+  try {
+    const child = spawn(
+      bin,
+      [
+        'record',
+        '--trust',
+        '--cwd',
+        dir,
+        '--output',
+        path.join(dir, 'cap'),
+        '--',
+        process.execPath,
+        '-e',
+        'setTimeout(()=>{},700)',
+      ],
+      { stdio: 'ignore' },
+    );
+    const done = new Promise((resolve) => child.once('exit', resolve));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const fs = await import('node:fs');
+    fs.mkdirSync(path.join(dir, '.turbo/runs'), { recursive: true });
+    fs.copyFileSync('fixtures/turbo/before.json', path.join(dir, '.turbo/runs/unrelated.json'));
+    assert.equal(await done, 2);
+    assert.equal(manifest(dir, 'cap').capture, null);
+    assert.match(manifest(dir, 'cap').missingReason, /owned build/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('imported recording metadata cannot bypass the generated report contract', () => {
+  const dir = workspace();
+  try {
+    assert.equal(spawnSync(bin, [...args(dir, 'before'), 'ok'], { encoding: 'utf8' }).status, 0);
+    const file = path.join(dir, 'before/manifest.json');
+    const original = manifest(dir, 'before');
+    for (const fields of [
+      { program: 'p'.repeat(1000) },
+      { signal: -1 },
+      { endedAtMs: 0 },
+      { status: 'completed', exitCode: 3 },
+    ]) {
+      writeFileSync(
+        file,
+        JSON.stringify({ ...original, recording: { ...original.recording, ...fields } }),
+      );
+      const result = spawnSync(
+        bin,
+        ['compare', path.join(dir, 'before'), path.join(dir, 'before'), '--json'],
+        { encoding: 'utf8' },
+      );
+      assert.equal(result.status, 2, result.stdout);
+      assert.equal(result.stdout, '');
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('symlinked run directories cannot make a preexisting summary fresh', () => {
+  const dir = workspace();
+  try {
+    const store = path.join(dir, 'stored');
+    mkdirSync(path.join(store, 'runs'), { recursive: true });
+    copyFileSync('fixtures/turbo/before.json', path.join(store, 'runs/old.json'));
+    symlinkSync(store, path.join(dir, '.turbo'));
+    const result = spawnSync(
+      bin,
+      [
+        'record',
+        '--trust',
+        '--cwd',
+        dir,
+        '--output',
+        path.join(dir, 'capture'),
+        '--',
+        process.execPath,
+        '-e',
+        "console.log('Summary: .turbo/runs/old.json')",
+      ],
+      { encoding: 'utf8', timeout: 15000 },
+    );
+    assert.equal(result.status, 2, result.stderr);
+    assert.equal(manifest(dir, 'capture').capture, null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -43,58 +43,104 @@ fn now_ms() -> u64 {
         .map_or(0, |d| d.as_millis() as u64)
 }
 
-/// Copies a child stream to the terminal and keeps the first `LOG_MAX` bytes in `log`.
+#[derive(Default)]
+struct StreamResult {
+    bytes: u64,
+    truncated: bool,
+    summaries: BTreeSet<PathBuf>,
+}
+/// Keep bounded logs and recognize only native Summary lines emitted by this owned command.
 async fn tee(
     mut from: impl AsyncRead + Unpin,
     mut to: impl AsyncWrite + Unpin,
     mut log: File,
-) -> std::io::Result<(u64, bool)> {
+) -> std::io::Result<StreamResult> {
     let mut buffer = [0u8; 16 * 1024];
-    let (mut total, mut stored) = (0u64, 0u64);
+    let mut stored = 0;
+    let mut result = StreamResult::default();
+    let mut line = Vec::new();
+    let mut oversized = false;
     loop {
         let n = from.read(&mut buffer).await?;
         if n == 0 {
             break;
         }
-        total += n as u64;
-        // A closed terminal must not stop the build or the capture.
+        result.bytes += n as u64;
         let _ = to.write_all(&buffer[..n]).await;
         let keep = (LOG_MAX - stored).min(n as u64) as usize;
         if keep > 0 {
             log.write_all(&buffer[..keep])?;
             stored += keep as u64;
         }
+        for byte in &buffer[..n] {
+            if *byte == b'\n' {
+                if !oversized
+                    && let Ok(text) = std::str::from_utf8(&line)
+                    && let Some(path) = text.trim().strip_prefix("Summary:")
+                    && result.summaries.len() < 16
+                {
+                    result.summaries.insert(PathBuf::from(path.trim()));
+                }
+                line.clear();
+                oversized = false;
+            } else if line.len() < 8192 && !oversized {
+                line.push(*byte);
+            } else {
+                line.clear();
+                oversized = true;
+            }
+        }
     }
     let _ = to.flush().await;
-    Ok((total, total > stored))
+    result.truncated = result.bytes > stored;
+    Ok(result)
 }
 
 /// Bounded `git` query for revision identity; any failure means "unknown".
 async fn git(cwd: &Path, args: &[&str]) -> Option<String> {
-    let run = Command::new("git")
+    let mut child = Command::new("git")
         .args(args)
         .current_dir(cwd)
         .stdin(Stdio::null())
+        .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .kill_on_drop(true)
-        .output();
-    let output = tokio::time::timeout(Duration::from_secs(10), run)
-        .await
-        .ok()?
+        .spawn()
         .ok()?;
-    output.status.success().then(|| {
-        String::from_utf8_lossy(&output.stdout[..output.stdout.len().min(64 * 1024)]).into_owned()
+    let mut stdout = child.stdout.take()?;
+    let mut bytes = Vec::new();
+    let status = tokio::time::timeout(Duration::from_secs(10), async {
+        (&mut stdout).take(65537).read_to_end(&mut bytes).await?;
+        if bytes.len() > 65536 {
+            return Err(std::io::Error::other("Git output exceeded64KiB"));
+        }
+        child.wait().await
     })
+    .await
+    .ok()?
+    .ok()?;
+    status
+        .success()
+        .then(|| String::from_utf8_lossy(&bytes).into_owned())
 }
-
-fn summaries(dir: &Path) -> BTreeSet<PathBuf> {
-    fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|e| e == "json"))
-        .collect()
+fn summaries(dir: &Path) -> Result<BTreeSet<PathBuf>> {
+    let entries = match fs::read_dir(dir) {
+        Ok(e) => e,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(BTreeSet::new()),
+        Err(e) => return Err(e.into()),
+    };
+    let mut paths = BTreeSet::new();
+    for (index, entry) in entries.enumerate() {
+        ensure!(
+            index < 10000,
+            "Turbo run directory exceeds10000 entries; choose an isolated build workspace"
+        );
+        let path = entry?.path();
+        if path.extension().is_some_and(|e| e == "json") {
+            paths.insert(path);
+        }
+    }
+    Ok(paths)
 }
 
 #[cfg(unix)]
@@ -103,8 +149,22 @@ fn signal_group(pid: u32, signal: i32) -> bool {
     unsafe { libc::kill(-(pid as i32), signal) == 0 }
 }
 
-/// Interrupts the build's process group, then forces it after `grace`. Returns how it ended,
-/// or `None` if it could not be stopped.
+/// Reap the leader and verify that no process in its owned group remains.
+#[cfg(unix)]
+async fn kill_remaining(pid: u32) -> bool {
+    signal_group(pid, libc::SIGKILL);
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    loop {
+        let exists = unsafe { libc::kill(-(pid as i32), 0) } == 0;
+        if !exists && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH) {
+            return true;
+        }
+        if tokio::time::Instant::now() >= deadline {
+            return false;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
 #[cfg(unix)]
 async fn stop(
     child: &mut tokio::process::Child,
@@ -112,16 +172,21 @@ async fn stop(
     grace: Duration,
 ) -> Option<std::process::ExitStatus> {
     signal_group(pid, libc::SIGINT);
-    if let Ok(Ok(status)) = tokio::time::timeout(grace, child.wait()).await {
-        // Stragglers that ignored the interrupt still belong to this build.
-        signal_group(pid, libc::SIGKILL);
-        return Some(status);
+    let status = match tokio::time::timeout(grace, child.wait()).await {
+        Ok(Ok(status)) => Some(status),
+        _ => {
+            signal_group(pid, libc::SIGKILL);
+            tokio::time::timeout(Duration::from_secs(5), child.wait())
+                .await
+                .ok()
+                .and_then(Result::ok)
+        }
+    };
+    if kill_remaining(pid).await {
+        status
+    } else {
+        None
     }
-    signal_group(pid, libc::SIGKILL);
-    tokio::time::timeout(Duration::from_secs(5), child.wait())
-        .await
-        .ok()
-        .and_then(Result::ok)
 }
 
 #[cfg(not(unix))]
@@ -133,6 +198,10 @@ pub async fn record(_: Options) -> Result<Outcome> {
 pub async fn record(o: Options) -> Result<Outcome> {
     use std::os::unix::process::ExitStatusExt;
     ensure!(!o.argv.is_empty(), "Give the build command after --");
+    ensure!(
+        o.argv.len() <= 100001,
+        "Build command exceeds100000 arguments"
+    );
     ensure!(
         o.timeout > Duration::ZERO && o.timeout <= TIMEOUT_MAX,
         "Choose a timeout between 1 second and 6 hours"
@@ -156,7 +225,10 @@ pub async fn record(o: Options) -> Result<Outcome> {
         None => None,
     };
     let runs = cwd.join(".turbo/runs");
-    let existing = summaries(&runs);
+    let existing = summaries(&runs)?
+        .into_iter()
+        .map(|p| p.canonicalize())
+        .collect::<std::io::Result<BTreeSet<_>>>()?;
 
     let started_at_ms = now_ms();
     let mut child = Command::new(&o.argv[0])
@@ -175,12 +247,12 @@ pub async fn record(o: Options) -> Result<Outcome> {
     let pid = child
         .id()
         .context("The build exited before it could be supervised")?;
-    let out = tokio::spawn(tee(
+    let mut out = tokio::spawn(tee(
         child.stdout.take().context("No build output")?,
         tokio::io::stdout(),
         File::create(logs.join("stdout.log"))?,
     ));
-    let err = tokio::spawn(tee(
+    let mut err = tokio::spawn(tee(
         child.stderr.take().context("No build diagnostics")?,
         tokio::io::stderr(),
         File::create(logs.join("stderr.log"))?,
@@ -190,6 +262,7 @@ pub async fn record(o: Options) -> Result<Outcome> {
         result = child.wait() => {
             let exit = result?;
             let status = if exit.success() { RecordingStatus::Completed } else { RecordingStatus::BuildFailed };
+            let status = if kill_remaining(pid).await {status} else {RecordingStatus::StopFailed};
             (status, Some(exit))
         }
         _ = tokio::time::sleep(o.timeout) => match stop(&mut child, pid, o.grace).await {
@@ -208,22 +281,36 @@ pub async fn record(o: Options) -> Result<Outcome> {
     let ended_at_ms = now_ms();
     // Output pipes close once every process in the group has exited.
     let drained = tokio::time::timeout(Duration::from_secs(5), async {
-        let o = out.await??;
-        let e = err.await??;
+        let o = (&mut out).await??;
+        let e = (&mut err).await??;
         Ok::<_, anyhow::Error>((o, e))
     })
     .await;
-    let ((stdout_bytes, out_cut), (stderr_bytes, err_cut)) = match drained {
+    let (stdout, stderr) = match drained {
         Ok(Ok(counts)) => counts,
-        _ => ((0, true), (0, true)),
+        _ => {
+            out.abort();
+            err.abort();
+            (
+                StreamResult {
+                    truncated: true,
+                    ..Default::default()
+                },
+                StreamResult {
+                    truncated: true,
+                    ..Default::default()
+                },
+            )
+        }
     };
+    let reported: BTreeSet<_> = stdout.summaries.union(&stderr.summaries).cloned().collect();
 
     let recording = Recording {
         program: Path::new(&o.argv[0])
             .file_name()
             .map_or_else(|| o.argv[0].clone(), |n| n.to_string_lossy().into_owned())
             .chars()
-            .take(256)
+            .take(128)
             .collect(),
         argument_count: o.argv.len() - 1,
         command_fingerprint: capture::fingerprint(&o.argv),
@@ -234,9 +321,9 @@ pub async fn record(o: Options) -> Result<Outcome> {
         exit_code: exit.and_then(|e| e.code()),
         signal: exit.and_then(|e| e.signal()),
         status,
-        stdout_bytes,
-        stderr_bytes,
-        logs_truncated: out_cut || err_cut,
+        stdout_bytes: stdout.bytes,
+        stderr_bytes: stderr.bytes,
+        logs_truncated: stdout.truncated || stderr.truncated,
     };
     let mut manifest = Manifest {
         capture: None,
@@ -245,18 +332,28 @@ pub async fn record(o: Options) -> Result<Outcome> {
         recording: Some(recording),
         missing_reason: None,
     };
-    // The newest summary this build wrote; older ones belong to earlier builds.
-    let written = summaries(&runs)
-        .difference(&existing)
-        .filter_map(|p| Some((fs::metadata(p).ok()?.modified().ok()?, p.clone())))
-        .max();
+    // A directory race or timestamp is not ownership evidence. Require one fresh native
+    // Summary path reported on this command's streams and contained in the selected runs dir.
+    let written = if reported.len() == 1 {
+        let path = reported.iter().next().unwrap();
+        let path = if path.is_absolute() {
+            path.clone()
+        } else {
+            cwd.join(path)
+        };
+        path.canonicalize()
+            .ok()
+            .filter(|p| p.parent() == runs.canonicalize().ok().as_deref() && !existing.contains(p))
+    } else {
+        None
+    };
     match written {
         None => {
             manifest.missing_reason = Some(
-                "The build wrote no new Turbo run summary. Record a Turbo command (for example `turbo run build`) from the repository root.".into(),
+                "No single fresh Turbo summary was reported by the owned build. Concurrent, silent or ambiguous summaries are not attributed. Record one Turbo command from the repository root.".into(),
             )
         }
-        Some((_, path)) => match describe(&path) {
+        Some(path) => match describe(&path) {
             Ok((bytes, mut described)) => {
                 described.origin = EvidenceOrigin::Recorded;
                 bundle::write_native(&o.output, &bytes)?;
@@ -266,14 +363,14 @@ pub async fn record(o: Options) -> Result<Outcome> {
             }
             Err(e) => {
                 let mut reason = format!("The Turbo summary could not be used: {e:#}");
-                reason.truncate(1000);
+                reason = reason.chars().take(500).collect();
                 manifest.missing_reason = Some(reason);
             }
         },
     }
     bundle::commit(&o.output, &manifest)?;
     Ok(Outcome {
-        exit_code: exit.and_then(|e| e.code()),
+        exit_code: exit.and_then(|e| e.code().or_else(|| e.signal().map(|s| 128 + s))),
         status,
         manifest,
     })

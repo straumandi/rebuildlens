@@ -101,6 +101,60 @@ pub struct Recording {
     pub stderr_bytes: u64,
     pub logs_truncated: bool,
 }
+impl Recording {
+    pub fn validate(&self) -> Result<()> {
+        ensure!(
+            !self.program.is_empty() && self.program.encode_utf16().count() <= 256,
+            "Recording program exceeds256 characters or is empty"
+        );
+        ensure!(
+            self.argument_count <= 100000,
+            "Recording argument count exceeds100000"
+        );
+        ensure!(
+            self.command_fingerprint.len() == 16
+                && self
+                    .command_fingerprint
+                    .bytes()
+                    .all(|b| b.is_ascii_hexdigit()),
+            "Invalid recording command fingerprint"
+        );
+        ensure!(
+            self.revision.as_ref().is_none_or(|r| !r.is_empty()
+                && r.len() <= 64
+                && r.bytes().all(|b| b.is_ascii_hexdigit())),
+            "Invalid recording revision"
+        );
+        ensure!(
+            self.ended_at_ms >= self.started_at_ms,
+            "Recording ends before it starts"
+        );
+        ensure!(
+            self.signal.is_none_or(|s| (1..=255).contains(&s)),
+            "Invalid recording signal"
+        );
+        ensure!(
+            self.exit_code.is_none_or(|c| (0..=255).contains(&c)),
+            "Invalid recording exit code"
+        );
+        ensure!(
+            self.signal.is_none() || self.exit_code.is_none(),
+            "Recording has both signal and exit code"
+        );
+        match self.status {
+            RecordingStatus::Completed => ensure!(
+                self.exit_code == Some(0) && self.signal.is_none(),
+                "Completed recording has no successful build exit"
+            ),
+            RecordingStatus::BuildFailed => ensure!(
+                self.exit_code.is_some_and(|c| c != 0) || self.signal.is_some(),
+                "Failed recording has no failed exit"
+            ),
+            _ => {}
+        }
+        Ok(())
+    }
+}
 /// Stable identity for a command line without storing it.
 pub fn fingerprint(argv: &[String]) -> String {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
@@ -160,6 +214,8 @@ impl Capabilities {
     /// Human names for the capabilities that are not complete.
     pub fn gaps(&self) -> Vec<(&'static str, Completeness)> {
         [
+            ("execution", self.execution),
+            ("cache status", self.cache_status),
             ("task hashes", self.task_hashes),
             ("file input fingerprints", self.input_fingerprints),
             (
@@ -232,6 +288,28 @@ fn bounded(field: &str, value: Option<&str>, max: usize) -> Result<()> {
     Ok(())
 }
 
+pub fn fingerprint_present(value: &Value) -> bool {
+    value.as_str().is_some_and(|s| !s.is_empty())
+}
+pub fn inputs_present(value: &Value) -> bool {
+    value.as_object().is_some_and(|inputs| {
+        inputs
+            .iter()
+            .all(|(path, hash)| !path.is_empty() && fingerprint_present(hash))
+    })
+}
+pub fn execution_present(value: &Value) -> bool {
+    value["exitCode"]
+        .as_i64()
+        .is_some_and(|code| (0..=255).contains(&code))
+        && value["startTime"]
+            .as_f64()
+            .zip(value["endTime"].as_f64())
+            .is_some_and(|(start, end)| {
+                start.is_finite() && end.is_finite() && end >= start && (end - start).is_finite()
+            })
+}
+
 /// Validates a Turbo run summary and returns its task list. Unsupported formats, dry runs and
 /// values the report contract cannot carry are rejected with the reason.
 pub fn summary_tasks(v: &Value) -> Result<&Vec<Value>> {
@@ -264,9 +342,14 @@ pub fn summary_tasks(v: &Value) -> Result<&Vec<Value>> {
             "This looks like dry-run output: it has no execution record. A dry run predicts cache status without running tasks, so it is not evidence that a build ran."
         );
     }
+    let mut identities = BTreeSet::new();
     for task in tasks {
         let id = task["taskId"].as_str().context("Task has no taskId")?;
         bounded("tasks[].taskId", Some(id), MAX_ID)?;
+        ensure!(
+            !id.is_empty() && identities.insert(id),
+            "Duplicate or empty task identity: {id}"
+        );
         ensure!(
             task["cache"]["status"].as_str().is_some() && task["execution"].is_object(),
             "Dry-run or incomplete evidence: task {id} needs cache status and actual execution metadata"
@@ -308,15 +391,25 @@ pub fn describe(v: &Value) -> Result<Capture> {
     let total = tasks.len();
     let count = |present: fn(&Value) -> bool| tasks.iter().filter(|t| present(t)).count();
     let completeness = Capabilities {
-        execution: Completeness::of(count(|t| t["execution"].is_object()), total),
-        cache_status: Completeness::of(count(|t| t["cache"]["status"].is_string()), total),
-        task_hashes: Completeness::of(count(|t| t["hash"].is_string()), total),
-        input_fingerprints: Completeness::of(count(|t| t["inputs"].is_object()), total),
-        dependency_fingerprints: Completeness::of(
-            count(|t| t["hashOfExternalDependencies"].is_string()),
+        execution: Completeness::of(count(|t| execution_present(&t["execution"])), total),
+        cache_status: Completeness::of(
+            count(|t| matches!(t["cache"]["status"].as_str(), Some("HIT" | "MISS"))),
             total,
         ),
-        task_graph: Completeness::of(count(|t| t["dependencies"].is_array()), total),
+        task_hashes: Completeness::of(count(|t| fingerprint_present(&t["hash"])), total),
+        input_fingerprints: Completeness::of(count(|t| inputs_present(&t["inputs"])), total),
+        dependency_fingerprints: Completeness::of(
+            count(|t| fingerprint_present(&t["hashOfExternalDependencies"])),
+            total,
+        ),
+        task_graph: Completeness::of(
+            count(|t| {
+                t["dependencies"]
+                    .as_array()
+                    .is_some_and(|edges| edges.iter().all(fingerprint_present))
+            }),
+            total,
+        ),
         task_definitions: Completeness::of(
             count(|t| t["resolvedTaskDefinition"].is_object()),
             total,
@@ -414,6 +507,20 @@ mod tests {
         );
         assert_eq!(fingerprint(&argv(&[""])), "cbf29ce484222325");
         assert_eq!(fingerprint(&argv(&["a"])).len(), 16);
+    }
+    #[test]
+    fn invalid_values_are_missing_and_duplicate_identities_are_refused() {
+        let mut v = summary();
+        v["tasks"][0]["hash"] = json!("");
+        v["tasks"][0]["inputs"] = json!({"redacted":null});
+        v["tasks"][0]["execution"] = json!({});
+        let c = describe(&v).unwrap().completeness;
+        assert_eq!(c.task_hashes, Completeness::Missing);
+        assert_eq!(c.input_fingerprints, Completeness::Missing);
+        assert_eq!(c.execution, Completeness::Missing);
+        let duplicate = v["tasks"][0].clone();
+        v["tasks"].as_array_mut().unwrap().push(duplicate);
+        assert!(describe(&v).unwrap_err().to_string().contains("identity"));
     }
     #[test]
     fn complete_summary_is_described_as_imported_evidence() {

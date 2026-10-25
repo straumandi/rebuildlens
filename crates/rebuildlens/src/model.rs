@@ -183,6 +183,12 @@ fn status(v: Option<&Value>) -> CacheStatus {
     let Some(v) = v else {
         return CacheStatus::Unavailable;
     };
+    if v["cache"]["status"].as_str() == Some("HIT") {
+        return CacheStatus::Hit;
+    }
+    if !capture::execution_present(&v["execution"]) {
+        return CacheStatus::Unknown;
+    }
     if v["execution"]["exitCode"].as_i64().is_some_and(|x| x != 0) {
         return CacheStatus::Failed;
     }
@@ -193,6 +199,9 @@ fn status(v: Option<&Value>) -> CacheStatus {
     }
 }
 fn changed_map(a: &Value, b: &Value, key: &str, kind: DifferenceKind, out: &mut Vec<Difference>) {
+    if key == "inputs" && (!capture::inputs_present(&a[key]) || !capture::inputs_present(&b[key])) {
+        return;
+    }
     if let (Some(a), Some(b)) = (a[key].as_object(), b[key].as_object()) {
         let keys: BTreeSet<_> = a.keys().chain(b.keys()).collect();
         for k in keys {
@@ -219,7 +228,8 @@ fn run(v: &Value, recording: Option<Recording>) -> Result<Run> {
         duration_ms: v["execution"]["endTime"]
             .as_f64()
             .zip(v["execution"]["startTime"].as_f64())
-            .map(|(e, s)| (e - s).max(0.)),
+            .map(|(e, s)| e - s)
+            .filter(|d| d.is_finite() && *d >= 0.),
         capture,
         recording,
     })
@@ -300,7 +310,7 @@ pub fn analyze_evidence(before: Evidence, after: Evidence) -> Result<Report> {
         .iter()
         .filter(|(id, t)| {
             am.get(*id).is_some_and(|p| {
-                matches!((p["hash"].as_str(), t["hash"].as_str()), (Some(x), Some(y)) if x != y)
+                matches!((p["hash"].as_str(), t["hash"].as_str()), (Some(x), Some(y)) if !x.is_empty() && !y.is_empty() && x != y)
             })
         })
         .map(|(id, _)| id.clone())
@@ -319,7 +329,9 @@ pub fn analyze_evidence(before: Evidence, after: Evidence) -> Result<Report> {
         if let (Some(x), Some(y)) = (
             a["hashOfExternalDependencies"].as_str(),
             b["hashOfExternalDependencies"].as_str(),
-        ) && x != y
+        ) && !x.is_empty()
+            && !y.is_empty()
+            && x != y
         {
             changes.push(Difference {
                 field: "External dependency fingerprint".into(),
@@ -372,8 +384,10 @@ pub fn analyze_evidence(before: Evidence, after: Evidence) -> Result<Report> {
             .collect();
         let before_status = status(av);
         let after_status = status(bv);
-        let hashes_known = a["hash"].is_string() && b["hash"].is_string();
-        let inputs_known = a["inputs"].is_object() && b["inputs"].is_object();
+        let hashes_known =
+            capture::fingerprint_present(&a["hash"]) && capture::fingerprint_present(&b["hash"]);
+        let inputs_known =
+            capture::inputs_present(&a["inputs"]) && capture::inputs_present(&b["inputs"]);
         let key_changed = hashes_known && a["hash"] != b["hash"];
         let files = changes
             .iter()
@@ -428,11 +442,11 @@ pub fn analyze_evidence(before: Evidence, after: Evidence) -> Result<Report> {
                 "At least one build did not record this task's hash, so a changed or unchanged key cannot be established. Missing evidence is not treated as equal.",
                 "Capture both builds with `turbo run --summarize` so each task records its hash.",
             )
-        } else if key_changed && !inputs_known {
+        } else if !inputs_known {
             (
                 Rule::MissingEvidence,
-                "The key changed; file fingerprints are unavailable.",
-                "The task hash differs, but at least one build did not record file input fingerprints. The change cannot be attributed to files, upstream tasks or other inputs.",
+                "The file fingerprints are unavailable.",
+                "At least one build did not record usable file input fingerprints. Missing evidence cannot establish changed or unchanged files, or attribute this miss to an upstream task.",
                 "Capture both builds with file input fingerprints, then compare again.",
             )
         } else if !changed_dependencies.is_empty() && key_changed {
@@ -473,7 +487,8 @@ pub fn analyze_evidence(before: Evidence, after: Evidence) -> Result<Report> {
             duration_ms: b["execution"]["endTime"]
                 .as_f64()
                 .zip(b["execution"]["startTime"].as_f64())
-                .map(|(e, s)| (e - s).max(0.)),
+                .map(|(e, s)| e - s)
+                .filter(|d| d.is_finite() && *d >= 0.),
             changes,
             dependencies,
             changed_dependencies,
@@ -506,6 +521,46 @@ mod tests {
     }
     fn pair(a: Value, b: Value) -> Value {
         json!({"before":a,"after":b})
+    }
+    #[test]
+    fn redacted_empty_and_unfinished_native_evidence_is_not_a_known_miss() {
+        for field in ["hash", "inputs", "execution"] {
+            let mut a = summary("a", "x", "MISS");
+            a["tasks"][0][field] = match field {
+                "hash" => json!(""),
+                "inputs" => json!({"redacted":null}),
+                _ => json!({}),
+            };
+            let r = analyze(pair(a.clone(), a)).unwrap();
+            assert!(matches!(
+                r.tasks[0].rule,
+                Rule::MissingEvidence | Rule::Unknown
+            ));
+            assert!(r.tasks[0].changes.is_empty());
+        }
+    }
+    #[test]
+    fn empty_upstream_hash_is_not_linked_and_missing_inputs_do_not_claim_a_changed_key() {
+        let mut a = summary("a", "x", "MISS");
+        a["tasks"][0]["inputs"] = json!({"redacted":null});
+        let report = analyze(pair(a.clone(), a)).unwrap();
+        assert_eq!(report.tasks[0].rule, Rule::MissingEvidence);
+        assert!(!report.tasks[0].title.contains("key changed"));
+        let mut a = summary("web-a", "x", "MISS");
+        let mut b = summary("web-b", "x", "MISS");
+        let mut upstream = a["tasks"][0].clone();
+        upstream["taskId"] = json!("lib#build");
+        upstream["hash"] = json!("");
+        a["tasks"].as_array_mut().unwrap().push(upstream.clone());
+        upstream["hash"] = json!("known");
+        b["tasks"].as_array_mut().unwrap().push(upstream);
+        for v in [&mut a, &mut b] {
+            v["tasks"][0]["dependencies"] = json!(["lib#build"]);
+        }
+        let report = analyze(pair(a, b)).unwrap();
+        let web = report.tasks.iter().find(|t| t.id == "web#build").unwrap();
+        assert!(web.changed_dependencies.is_empty());
+        assert_eq!(web.rule, Rule::ChangedKey);
     }
     #[test]
     fn files_explain_changed_evidence() {

@@ -9,15 +9,28 @@ const root = path.resolve(import.meta.dirname, '../..');
 const summary = () => {
   if (process.env.TURBO_RUN_SUMMARY !== 'true') return;
   fs.mkdirSync('.turbo/runs', { recursive: true });
-  fs.copyFileSync(
-    path.join(root, `fixtures/turbo/${fixture}.json`),
-    `.turbo/runs/${Date.now()}-${process.pid}.json`,
+  const value = JSON.parse(
+    fs.readFileSync(path.join(root, `fixtures/turbo/${fixture}.json`), 'utf8'),
   );
+  value.id = `${Date.now()}-${process.pid}`;
+  if (mode === 'unicode') {
+    value.tasks[0].taskId = '€'.repeat(400);
+    value.tasks[0].execution = null;
+  }
+  const file = path.resolve(`.turbo/runs/${value.id}.json`);
+  fs.writeFileSync(file, JSON.stringify(value));
+  console.log(`Summary:    ${file}`);
 };
 const forever = () => setInterval(() => {}, 1000);
 console.log(`fake build ${mode} started`);
 console.error('fake build diagnostic');
-if (mode === 'ok') summary();
+if (mode === 'ok' || mode === 'unicode') summary();
+if (mode === 'signalled') process.kill(process.pid, 'SIGTERM');
+if (mode === 'orphan') {
+  const child = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { stdio: 'ignore' });
+  fs.writeFileSync('grandchild.pid', String(child.pid));
+  process.exit(0);
+}
 if (mode === 'fail') {
   summary();
   process.exit(3);
