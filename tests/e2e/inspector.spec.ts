@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { session } from '../support/session.mjs';
 const preview = (name: string) =>
@@ -283,3 +285,117 @@ test('redesign keeps navigation and evidence readable across screen sizes', asyn
     }
   }
 });
+
+async function captureFolder() {
+  const dir = await mkdtemp(path.join(tmpdir(), 'rebuildlens-ui-captures-'));
+  for (const name of ['before', 'after'])
+    spawnSync('target/debug/rebuildlens', [
+      'capture',
+      `fixtures/turbo/${name}.json`,
+      '--output',
+      path.join(dir, name),
+    ]);
+  await mkdir(path.join(dir, 'interrupted'));
+  await mkdir(path.join(dir, 'cancelled'));
+  await writeFile(
+    path.join(dir, 'cancelled/manifest.json'),
+    JSON.stringify({
+      capture: null,
+      nativeFile: null,
+      nativeBytes: null,
+      recording: null,
+      missingReason: 'The build was cancelled before Turbo wrote a summary.',
+    }),
+  );
+  return dir;
+}
+for (const theme of ['light', 'dark'] as const) {
+  test(`capture folder: choose, compare, keep the previous result while pending, reopen offline (${theme})`, async ({
+    page,
+  }) => {
+    const dir = await captureFolder();
+    const s = await session(['open', dir, '--no-browser']);
+    await page.emulateMedia({ colorScheme: theme });
+    try {
+      await page.goto(s.url);
+      await expect(page.getByRole('heading', { name: 'No comparison yet' })).toBeVisible();
+      await expect(page.getByText('Declared file inputs changed.')).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'Choose two captures' })).toBeVisible();
+      await page.getByText('4 captures in this folder').click();
+      await expect(page.getByText('Incomplete', { exact: true })).toBeVisible();
+      await expect(page.getByText('No summary', { exact: true })).toBeVisible();
+      await expect(
+        page.getByText('Next: Record this build again; an interrupted capture is never compared.'),
+      ).toBeVisible();
+      // Keyboard only: choose the pair and compare.
+      const beforeSelect = page.getByLabel('Before build');
+      await beforeSelect.focus();
+      await beforeSelect.selectOption('before');
+      await page.getByLabel('After build').selectOption('before');
+      await expect(page.getByText('Choose two different captures.')).toBeVisible();
+      await expect(page.getByRole('button', { name: /Compare captures/ })).toBeDisabled();
+      await page.getByLabel('After build').selectOption('after');
+      await page.getByRole('button', { name: /Compare captures/ }).focus();
+      await page.keyboard.press('Enter');
+      await expect(
+        page.getByRole('heading', { name: 'Declared file inputs changed.' }),
+      ).toBeVisible();
+      await expect(
+        page.getByText('Imported Turbo summary · complete evidence').first(),
+      ).toBeVisible();
+      await audit(page);
+      await page.screenshot({ path: preview(`captures-${theme}.png`), fullPage: true });
+
+      // A pending comparison keeps the previous result visible and labelled.
+      let finish: (() => void) | undefined;
+      const held = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      await page.route('**/api/captures/compare', async (route) => {
+        await held;
+        await route.fulfill({ status: 422, json: { error: 'Capture after was modified.' } });
+      });
+      await page.getByRole('button', { name: /Compare captures/ }).click();
+      await expect(page.getByText(/Comparing before → after…/)).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'Declared file inputs changed.' }),
+      ).toBeVisible();
+      finish!();
+      await expect(page.getByRole('alert')).toContainText(
+        'Capture after was modified. The previous comparison is unchanged.',
+      );
+      await expect(
+        page.getByRole('heading', { name: 'Declared file inputs changed.' }),
+      ).toBeVisible();
+
+      // Filters expose unknown causes and unmatched tasks with counts.
+      await page.getByRole('button', { name: /^Unknown cause/ }).click();
+      await expect(page.getByRole('button', { name: /^Unknown cause/ })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+
+      // Export, then reopen it offline.
+      await page.getByRole('button', { name: 'Export', exact: true }).click();
+      const download = page.waitForEvent('download');
+      await page.getByRole('button', { name: 'Download JSON' }).click();
+      const saved = (await (await download).path())!;
+      await page.getByRole('button', { name: 'Close dialog' }).click();
+      const chooser = page.waitForEvent('filechooser');
+      await page.getByRole('button', { name: 'Open report' }).click();
+      await (await chooser).setFiles(saved);
+      await expect(page.getByText('Saved report · offline evidence.')).toBeVisible();
+      await expect(page.getByText('Saved report · offline', { exact: true })).toBeVisible();
+      await audit(page);
+      await page.getByRole('button', { name: 'Close report' }).click();
+      await expect(page.getByText('Saved report · offline evidence.')).toHaveCount(0);
+      await page.setViewportSize({ width: 390, height: 844 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+    } finally {
+      await s.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+}

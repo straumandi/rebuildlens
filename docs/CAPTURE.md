@@ -37,6 +37,10 @@ Command text, environment values and host paths are not copied into the manifest
 
 On reading, manifest and native evidence must be regular files; Unix readers use no-follow/nonblocking opens to reject symlinks and devices/FIFOs without blocking. The manifest must be version 1, the summary's byte length must match `nativeBytes`, and the re-described summary must equal the stored capture. That catches truncated or replaced summaries and edits that change capabilities. It is not a cryptographic seal: an edit that keeps the length and the capabilities (for example a changed cache status) is not detected.
 
+## Choosing captures in the browser
+
+`rebuildlens open <folder>` lists the folder's immediate subdirectories (hidden names and symlinks are skipped, at most 200 entries) by reading only their manifests. Each is `ready` (a summary exists; it can still be partial), `empty` (a recording without a summary) or `invalid` (no manifest, an unsupported version or a manifest that does not validate). The browser may only name a listed directory; IDs containing path separators, leading dots or symlinks are refused. Comparing re-verifies both bundles in full, exactly as the CLI does. The listing shows the program name and argument count of a recorded command, never its text.
+
 ## Recording
 
 `rebuildlens record --output <new-dir> [--cwd DIR] [--timeout S] [--grace S] --trust -- <command…>`

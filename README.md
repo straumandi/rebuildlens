@@ -6,10 +6,6 @@
 
 > **Working source preview.** The CLI, comparison engine, authenticated local browser UI, exports, and matching project site are implemented. There is no published binary/npm release yet. This repository remains private during incubation; Pages is not published automatically.
 
-## Naming
-
-RebuildLens is the new product, CLI, and crate name (formerly CacheWhy). The owner renamed the private GitHub repository to `straumandi/rebuildlens`. Repository links and the default Pages base now use `/rebuildlens/`. The versioned shared engineering standard retains its historical project names to preserve the identical reviewed policy across all three projects.
-
 ## The question it answers
 
 A build succeeds, but tasks run when you expected their cache to be reused. RebuildLens compares the recorded task keys, file fingerprints, outcomes, and dependency edges, then gives you an explanation you can inspect.
@@ -76,13 +72,18 @@ cargo run -- compare before.capture after.capture --open
 cargo run -- capture before.json --output before.capture
 cargo run -- capture after.json --output after.capture
 cargo run -- compare before.capture after.capture
+
+# Or keep captures in one folder and choose the pair in the browser
+cargo run -- open captures/
 ```
 
 A capture bundle is a new directory holding the unchanged Turbo summary and a `manifest.json` written last. The manifest records the producer, adapter and Turbo version, that the evidence is an imported summary, and how complete each kind of evidence is. An interrupted capture has no manifest and is refused, and existing paths are never replaced. Dry-run JSON (`--dry=json`) is refused as evidence that a build ran. Builds that share no tasks are not comparable. Missing hashes or fingerprints stay unknown instead of being treated as unchanged. `record` runs your command exactly as given (no shell) with `TURBO_RUN_SUMMARY=true`, streams its output, keeps the first 1 MiB of each log, and records the exit status, timing, git revision and a command fingerprint. It does not store the command text. It exits with the build's own code if the build fails, 130 when cancelled, 124 on `--timeout`, and 2 when no comparable evidence was captured. Ctrl+C interrupts only the processes the build started and forces them to stop after `--grace` seconds. See [capture evidence](docs/CAPTURE.md).
 
 `--no-browser` prints the local session link; `--port` selects a port (random by default). Local sessions accept new summary pairs through the browser; imported commands never execute. HTML export is a self-contained, readable JSON evidence document. Existing output files are not overwritten.
 
-The CLI honors `NO_COLOR`, emits plain output when piped, and uses exit code **0** for a completed comparison and **2** for invalid/incompatible evidence or operational errors. A normal cache miss is not itself a CI failure.
+`open <folder>` starts a local session that lists the capture bundles in that folder with their origin (imported or recorded), build status, Turbo version, task count and evidence completeness. Pick a before and an after capture to compare; interrupted, empty, partial and unsupported captures are shown with what to do next, and a pending comparison never replaces the previous result until it succeeds.
+
+The CLI honors `NO_COLOR`, emits plain output when piped, and uses exit code **0** for a completed comparison and **2** for invalid/incompatible evidence or operational errors. A normal cache miss is not a CI failure; `--fail-on regression` or `--fail-on miss` opts into exit **1**. See [CI usage](docs/CI.md) for the versioned JSON, exit codes and a GitHub Actions example.
 
 ## Inspector
 
@@ -90,7 +91,7 @@ The CLI honors `NO_COLOR`, emits plain output when piped, and uses exit code **0
 
 The interactive source preview is available through `cargo run -- demo`; the matching project site runs through `pnpm dev:site`. The app and project site share a blue split-frame identity, with matching light and dark themes. The original vector logo is available in [assets/logo.svg](assets/logo.svg).
 
-Search tasks with Ctrl/Cmd+K, filter executions or changed inputs, inspect a finding, compare fingerprints, follow dependencies, and review exports. The workspace uses slate surfaces, ink typography, and an electric-blue accent. Build pairs and task outcomes lead into a focused finding, followed by its evidence trail. Search, selected-task feedback, and narrow-screen layouts keep the investigation usable on smaller screens. Explanations lead; raw evidence stays one click away.
+Search tasks with Ctrl/Cmd+K, filter executions, changed inputs, unknown causes or unmatched tasks, reopen an exported report as offline evidence, inspect a finding, compare fingerprints, follow dependencies, and review exports. The workspace uses slate surfaces, ink typography, and an electric-blue accent. Build pairs and task outcomes lead into a focused finding, followed by its evidence trail. Search, selected-task feedback, and narrow-screen layouts keep the investigation usable on smaller screens. Explanations lead; raw evidence stays one click away.
 
 ![RebuildLens inspector in dark mode with a selected task, finding, and evidence trail](assets/inspector-preview.webp)
 

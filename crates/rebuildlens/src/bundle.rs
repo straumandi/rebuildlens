@@ -108,6 +108,12 @@ pub fn create(summary: &Path, output: &Path) -> Result<Manifest> {
     Ok(manifest)
 }
 
+/// Parses a manifest without checking the summary it describes.
+pub fn read_manifest(path: &Path) -> Result<Manifest> {
+    serde_json::from_slice(&read_limited(path, MANIFEST_MAX, "Manifest")?)
+        .context("The manifest is unreadable or uses an unsupported format")
+}
+
 /// Reads a bundle and returns its native summary after checking that the manifest is present,
 /// supported and still describes that summary.
 pub fn open(dir: &Path) -> Result<(Manifest, Value)> {
@@ -118,9 +124,8 @@ pub fn open(dir: &Path) -> Result<(Manifest, Value)> {
             "Capture {shown} is incomplete: {MANIFEST} is missing, so it was interrupted or is not a RebuildLens capture. Record it again."
         );
     }
-    let manifest: Manifest =
-        serde_json::from_slice(&read_limited(&manifest_path, MANIFEST_MAX, "Manifest")?)
-            .with_context(|| format!("Capture {shown} has an unreadable manifest"))?;
+    let manifest = read_manifest(&manifest_path)
+        .with_context(|| format!("Capture {shown} has an unreadable manifest"))?;
     if let Some(recording) = &manifest.recording {
         recording.validate()?;
     }

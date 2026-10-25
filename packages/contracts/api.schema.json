@@ -4,6 +4,12 @@
   "description": "Schema root that names every API payload so generators emit each one. Imported Turbo\nsummaries are Turbo's format; the engine validates them in `model::analyze`.",
   "type": "object",
   "properties": {
+    "capture_list": {
+      "$ref": "#/$defs/CaptureList"
+    },
+    "compare_captures": {
+      "$ref": "#/$defs/CompareCaptures"
+    },
     "error": {
       "$ref": "#/$defs/ApiError"
     },
@@ -13,7 +19,9 @@
   },
   "required": [
     "report",
-    "error"
+    "error",
+    "capture_list",
+    "compare_captures"
   ],
   "$defs": {
     "Adapter": {
@@ -150,6 +158,151 @@
         "runId",
         "taskCount",
         "completeness"
+      ]
+    },
+    "CaptureEntry": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Directory name inside the capture folder; the only identifier the API accepts.",
+          "type": "string",
+          "maxLength": 256
+        },
+        "state": {
+          "$ref": "#/$defs/CaptureState"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "state"
+      ]
+    },
+    "CaptureList": {
+      "description": "Bundles in the session's capture folder. `folder` is its final path component only.",
+      "type": "object",
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CaptureEntry"
+          },
+          "maxItems": 200
+        },
+        "folder": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 256
+        },
+        "limited": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "entries",
+        "limited"
+      ]
+    },
+    "CaptureState": {
+      "description": "What one directory in the capture folder can be used for. Every state the browser branches\non is a distinct variant; a capture is never shown as comparable without a summary.",
+      "oneOf": [
+        {
+          "description": "A manifest with a Turbo summary. It may still be partial: see its completeness and\nrecording status.",
+          "type": "object",
+          "properties": {
+            "capture": {
+              "$ref": "#/$defs/Capture"
+            },
+            "recording": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Recording"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "state": {
+              "type": "string",
+              "const": "ready"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "capture"
+          ]
+        },
+        {
+          "description": "A recorded run that produced no comparable summary (for example a cancelled build).",
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "maxLength": 1024
+            },
+            "recording": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Recording"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "state": {
+              "type": "string",
+              "const": "empty"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "reason"
+          ]
+        },
+        {
+          "description": "No manifest, an unsupported manifest version, or a manifest that does not validate.",
+          "type": "object",
+          "properties": {
+            "error": {
+              "type": "string",
+              "maxLength": 1024
+            },
+            "state": {
+              "type": "string",
+              "const": "invalid"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "error"
+          ]
+        }
+      ]
+    },
+    "CompareCaptures": {
+      "type": "object",
+      "properties": {
+        "after": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "before": {
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "before",
+        "after"
       ]
     },
     "Completeness": {
