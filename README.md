@@ -1,161 +1,156 @@
-# CacheWhy
+![RebuildLens — Why did this build run again?](assets/banner.svg)
 
-**Find out why your build rebuilt everything.**
+<p align="center"><strong>Your build ran again. Find out why.</strong><br/>Compare real Turbo run summaries with a Rust CLI and a local evidence inspector.</p>
 
-CacheWhy is a proposed open-source diagnostic tool that compares two builds, identifies the inputs that changed, and explains how those changes affected cache reuse. Start with the question a developer already has: “Why did this task run again?”
+<p align="center"><a href="#get-started">Get started</a> · <a href="docs/STATUS.md">What works</a> · <a href="docs/IMPLEMENTATION_PLAN.md">Full roadmap</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
-Target ecosystems include **Next.js, React, Node, and Gradle projects through tool-specific adapters**. The owner selected build/CI cache diagnostics first and runtime cache debugging later. Framework detection alone does not establish which cache can be explained.
+> **Working source preview.** The CLI, comparison engine, authenticated local browser UI, exports, and matching project site are implemented. There is no published binary/npm release yet. This repository remains private during incubation; Pages is not published automatically.
 
-> **Status: planning.** This repository contains the product definition and implementation roadmap. There is no installable application yet. Commands and output below describe the intended interface; they are not available commands.
+## Naming
 
-**Publication plan:** incubate in a private repository. The owner will decide when useful functionality is ready for a public open-source release.
+RebuildLens is the new product, CLI, and crate name (formerly CacheWhy). The owner renamed the private GitHub repository to `straumandi/rebuildlens`. Repository links and the default Pages base now use `/rebuildlens/`. The versioned shared engineering standard retains its historical project names to preserve the identical reviewed policy across all three projects.
 
-See the [full implementation plan](docs/IMPLEMENTATION_PLAN.md) for technology tradeoffs, capture contracts, local backend interfaces, UI/UX, milestones, and acceptance criteria.
+## The question it answers
 
-## The problem
+A build succeeds, but tasks run when you expected their cache to be reused. RebuildLens compares the recorded task keys, file fingerprints, outcomes, and dependency edges, then gives you an explanation you can inspect.
 
-A build can succeed while wasting minutes recompiling or retesting work that developers expected to reuse. Existing logs expose fingerprints and cache keys, but following those differences through task dependencies takes time. A changed generator output, absolute checkout path, toolchain version, or broad input declaration can invalidate more work than expected.
+The bundled example is generated from **three actual Turbo 2.10.13 builds**: an initial build, an unchanged cached build, and a build after editing a shared source file. Two unaffected tasks reuse cache; the shared build/test record changed inputs; the web tasks link to changed upstream hashes.
 
-CacheWhy should turn that investigation into an explanation supported by inspectable evidence. A cache miss can be correct: the tool must explain it without encouraging developers to remove inputs required for a correct build.
+| Recorded observation                             | Explanation                                                   |
+| ------------------------------------------------ | ------------------------------------------------------------- |
+| Different declared input fingerprints            | Show the changed paths and before/after fingerprints          |
+| Changed upstream hash and native dependency edge | Show an investigation path; do not claim changed output bytes |
+| Same key, second build misses                    | Reuse did not occur; storage/eviction cause remains unknown   |
+| Native HIT                                       | Reused work, even when other metadata differs                 |
+| Missing task/input evidence                      | Explicit unmatched/incomplete evidence                        |
 
-## Intended experience
+A miss can be correct. Fingerprints do not reveal changed source text or establish that an input is unnecessary. Durations are observed task cost, not wall-clock time savings.
+
+## Get started
+
+### From a release archive
+
+Archives for **macOS on Apple Silicon** and **Linux x64** contain the binary, the browser UI and a recorded real-build example, and need nothing else installed. Verify the checksum before extracting:
 
 ```sh
-# Proposed interface — not implemented
-cachewhy record --name before -- pnpm turbo run build --summarize
-cachewhy record --name after -- pnpm turbo run build --summarize
-cachewhy compare before after --open
-# Separate proposed adapters; each has its own evidence limits
-cachewhy record --adapter next-build --name next-build -- pnpm build
-cachewhy record --adapter gradle --name gradle-build -- ./gradlew assemble --build-cache
+shasum -a 256 -c rebuildlens-<version>-aarch64-apple-darwin.SHA256SUMS
+tar -xzf rebuildlens-<version>-aarch64-apple-darwin.tar.gz
+./rebuildlens-<version>-aarch64-apple-darwin/bin/rebuildlens demo
 ```
 
-Illustrative finding:
+Uninstall by deleting the extracted directory. See [releasing](docs/RELEASING.md) for the layout, inventory and verification details.
 
-> The runtime classpath changed between the two builds. A generated properties file contains a different timestamp. The downstream test task therefore received a different classpath input. Open the content difference and the dependency path to inspect the evidence.
+### From a checkout
 
-The initial terminal report should answer four questions:
+Requires Rust stable, Node 22.16+, and pnpm. Tested locally on Linux x64 with Node 24.19 and Turbo 2.10.13.
 
-1. Which expected cache hits became executions?
-2. Which recorded inputs or task implementations changed?
-3. Which upstream output changes are connected to those inputs?
-4. What should the developer inspect next?
+```sh
+pnpm install
+pnpm build:web
+cargo run -- demo
+```
 
-The browser report adds a task comparison, input differences, dependency paths, durations, and evidence references. It runs locally and needs no account or hosted service.
+Use your existing Turbo project to produce actual summaries:
 
-## Initial audience and scope
+```sh
+# In your project. Build scripts execute as usual.
+pnpm turbo run build --summarize
+# Save the resulting .turbo/runs/<id>.json as before.json.
+# Make the change you want to investigate, then run again.
+pnpm turbo run build --summarize
+# Save this run summary as after.json.
 
-Start by validating JavaScript/TypeScript build/CI evidence: a Turbo task-cache prototype plus a standalone Next.js feasibility track. React and Node projects participate through their actual build/task tools. Nx and Gradle remain separately gated adapters. Do not require an existing Next.js project to install Turbo to use the product.
+# Back in the RebuildLens checkout
+cargo run -- compare before.json after.json
+cargo run -- compare before.json after.json --open
+cargo run -- compare before.json after.json --json
+cargo run -- compare before.json after.json --output report.html --html
+```
 
-The first release covers supported build/CI cache layers. Turbo task reuse, Next.js internal build caches, CI cache restoration, Gradle task reuse, package downloads, and runtime data/page caches are distinct. Results name the observed layer, tool/version, and capture completeness; unavailable inner-layer causes remain unknown.
+`--no-browser` prints the local session link; `--port` selects a port (random by default). Local sessions accept new summary pairs through the browser; imported commands never execute. HTML export is a self-contained, readable JSON evidence document. Existing output files are not overwritten.
 
-Standalone Next.js diagnostic depth depends on supported evidence. A `.next/cache` directory does not prove reuse. Later runtime instrumentation will address stale data, cache identity, and invalidation/revalidation through a separate timeline and capability model.
+The CLI honors `NO_COLOR`, emits plain output when piped, and uses exit code **0** for a completed comparison and **2** for invalid/incompatible evidence or operational errors. A normal cache miss is not itself a CI failure.
 
-## Product requirements
+## Inspector
 
-| Capability | Required behavior |
-| --- | --- |
-| Capture | Record build/task identity, execution outcome, available input fingerprints, implementations, outputs, timing, and dependency edges |
-| Compare | Align comparable tasks and expose changed, missing, and unavailable evidence |
-| Explain | Rank changed inputs and show the observed dependency path; distinguish direct evidence from inferred propagation |
-| Filter | Focus on executed cacheable tasks, task groups, changed inputs, or missing evidence |
-| Export | Produce versioned JSON and a portable static HTML report |
-| Privacy | Keep captures local; omit environment values and file contents unless explicitly requested |
-| CI | Compare supplied artifacts and emit a concise summary without requiring a hosted service |
+![RebuildLens split-frame identity in light and dark mode, including small-size previews](assets/brand-preview.webp)
 
-## Proposed architecture
+The interactive source preview is available through `cargo run -- demo`; the matching project site runs through `pnpm dev:site`. The app and project site share a blue split-frame identity, with matching light and dark themes. The original vector logo is available in [assets/logo.svg](assets/logo.svg).
+
+Search tasks with Ctrl/Cmd+K, filter executions or changed inputs, inspect a finding, compare fingerprints, follow dependencies, and review exports. The workspace uses slate surfaces, ink typography, and an electric-blue accent. Build pairs and task outcomes lead into a focused finding, followed by its evidence trail. Search, selected-task feedback, and narrow-screen layouts keep the investigation usable on smaller screens. Explanations lead; raw evidence stays one click away.
+
+![RebuildLens inspector in dark mode with a selected task, finding, and evidence trail](assets/inspector-preview.webp)
+
+<details>
+<summary>See the matching project site</summary>
+
+![RebuildLens project site with the new split-frame identity and recorded evidence preview](assets/site-preview.webp)
+
+</details>
+
+## Support boundaries
+
+The first adapter accepts **Turbo 2.x, summary schema 1**, with actual cache status and execution metadata. The regression fixture verifies **2.10.13**; other 2.x versions require compatibility validation. Dry-run plans and mismatched Turbo versions are rejected. Missing input maps remain visible.
+
+React, Next.js, and Node projects can participate through their Turbo task cache. This does **not** observe inner Next.js compiler caches, route/data caches, package downloads, CI cache restoration, or remote cache storage. Standalone Next.js, Nx, Gradle/Kotlin, runtime diagnostics, and automatic recording remain future work. Release archives are built and smoke-tested, but none has been published. Existing Turbo summary viewers overlap with part of this workflow; the focus here is a short comparison and evidence-linked explanations.
+
+## Local by design
+
+The Rust service binds to `127.0.0.1`, uses a random bearer credential bootstrapped through a URL fragment, validates Host/Origin, and serves a bounded evidence-only API. It cannot launch build commands. There is no telemetry or hosted database.
+
+Normalized reports omit command text, environment values, and source contents. Identifiers, paths, hashes, and timing remain; review before sharing. Raw native summaries can contain additional sensitive data and should stay local. Input documents are bounded to 8 MiB; analysis requests to 8 MiB total.
+
+## Architecture
 
 ```mermaid
 flowchart TD
-  JS["JS task / Next.js build / CI adapters"] --> Capture["Versioned capture bundle"]
-  Gradle["Optional Gradle + Kotlin adapter"] --> Capture
-  Capture --> Analyze["Rust comparison and explanation engine"]
-  Analyze --> Terminal["CLI findings"]
-  Analyze --> Report["Local browser / static HTML report"]
-  Inspect["Optional content snapshots"] --> Capture
+  Summaries["Two actual Turbo summaries"] --> Adapter["Rust versioned parser"]
+  Adapter --> Engine["Task matching and deterministic rules"]
+  Engine --> CLI["Terminal and portable exports"]
+  Engine --> API["Authenticated read-only local API"]
+  API --> UI["React evidence inspector"]
+  Fixtures["Reproducible Turbo builds"] --> Adapter
 ```
 
-Selected core and frontend direction: Rust, with React + TypeScript. Kotlin is specific to the Gradle adapter; JavaScript users do not need a JVM. Add Node helpers only where actual JavaScript tooling APIs or later runtime instrumentation require them. The owner selected these directions after reviewing alternatives.
+One Rust crate separates model, CLI, export helpers, and local serving. React/TypeScript, Vite, Tailwind, Radix dialogs, and TanStack Query power the app and project site. JSON Schema is generated from Rust; TypeScript types and runtime validators generated from it guard the UI boundary. Immutable files replace a database in this slice.
 
-Starting stack:
+## Development
 
-- **JS build/CI adapters:** ingest actual versioned tool evidence in Rust where possible, with optional Node/TypeScript helpers. Keep task-runner and inner framework caches distinct.
-- **Kotlin Gradle adapter:** operates close to task execution and Gradle metadata. First spike must establish what evidence is available through supported APIs and debug output. Internal APIs, if unavoidable, must be isolated and version-gated.
-- **Rust CLI and analyzer:** `clap`, `serde`, bounded parsing, deterministic comparisons, portable binaries, and an engine reusable by CI and the UI.
-- **React + TypeScript + Vite:** task and evidence inspection. Bundle a static build with the application; no external frontend host is required.
-- **Local capture directories and JSON:** immutable capture bundles first. Add SQLite only if real history/query needs justify it.
+```sh
+cargo fmt --all --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cargo build --locked
+pnpm typecheck
+pnpm format:check
+pnpm test:integration
+pnpm build
+pnpm exec playwright install chromium
+pnpm test:e2e
 
-A single capture bundle should include a schema version, build identity, tasks, input evidence, dependency edges, capture warnings, and optional content snapshots. Never silently treat an uncaptured input as unchanged.
+# Regenerate real fixture summaries and the demo report
+pnpm demo:record
+# App and site development
+pnpm dev
+pnpm dev:site
+```
 
-## Explanation rules
+The fixture generator builds in a temporary directory, uses only its own local Turbo cache, and removes that temporary directory afterward. It does not modify a user's project or clean their caches.
 
-Begin with deterministic rules: changed implementation, changed declared input, relocated absolute path, changed toolchain, non-repeatable generated output, and task not eligible for caching. Each finding must identify its evidence and limitations.
+The project site builds to `apps/site/dist` at `/rebuildlens/` (`PAGES_BASE` overrides it). Publication is a separate manual action: see [publishing](docs/PUBLISHING.md). See [design](docs/DESIGN.md), [current status](docs/STATUS.md), and [the full target plan](docs/IMPLEMENTATION_PLAN.md).
 
-Fingerprint changes alone cannot reveal a file's changed text or prove that an input is unnecessary. Content explanations require a separately captured snapshot. A dependency edge alone does not establish that every downstream task missed its cache. Prefer “connected to” or “likely propagation” until the recorded outputs and downstream inputs support a stronger statement.
+## References and license
 
-Durations can show observed execution cost. Claimed time savings require a comparable measured cached run and must account for parallel execution; summing task durations is not wall-clock time saved.
+- [Turbo run summaries](https://turborepo.dev/docs/reference/run#--summarize)
+- [Turbo caching](https://turborepo.dev/docs/crafting-your-repository/caching)
+- [Next.js CI build caching](https://nextjs.org/docs/app/guides/ci-build-caching)
 
-## Implementation roadmap
+[MIT](LICENSE). Copyright © 2026 Andreas Armanious.
 
-### 0. Validate capture feasibility
+## Contributing and engineering
 
-- Build Next.js, React, and Node task-cache fixtures plus standalone Next.js without Turbo.
-- Prototype actual Turbo summary comparison and map native Next.js build/CI evidence separately; document existing-tool overlap.
-- Document evidence that cannot be captured reliably and the supported version range.
-- **Exit criterion:** two fixture captures explain at least one real cache miss through recorded input evidence.
+Start with [AGENTS.md](AGENTS.md), the [shared engineering standard](docs/engineering/STANDARD.md), and [tooling decisions](docs/engineering/TOOLING.md). Run `pnpm check`, `pnpm check:ui`, and `pnpm check:security` for the documented PR baseline. Agents submit draft PRs; Andi merges.
 
-### 1. Deliver the terminal comparison
+---
 
-- Implement capture ingestion, schema validation, task matching, and deterministic differences.
-- Add actionable errors for incompatible captures, missing tasks, and incomplete evidence.
-- **Exit criterion:** a developer can compare two ordinary builds and inspect the first relevant changed input without reading raw fingerprint logs.
-
-### 2. Deliver the complete local application
-
-- Build run selection, task filters, changed-input detail, dependency paths, and export.
-- Add light/dark themes, keyboard navigation, and readable empty/error/loading states.
-- **Exit criterion:** all terminal evidence is inspectable in the UI and an exported report works offline.
-
-### 3. Prove correctness and usefulness
-
-- Differentially check findings against fixture ground truth and actual supported-tool diagnostics; validate Gradle independently for its adapter.
-- Test relocations, absent cache entries, non-cacheable tasks, parallel task execution, redaction, and malformed bundles.
-- Trial on consenting public projects and collect concrete examples of investigation time saved.
-
-### 4. Release and expand
-
-- Publish checksummed binaries and adapter compatibility documentation.
-- Add independently validated Nx/Gradle adapters, CI artifact comparison, and reproducible reports after the first JS adapter is dependable.
-- Later, prototype Next.js runtime instrumentation and a separate invalidation/revalidation timeline with its own correctness gate.
-
-## Non-goals for the first release
-
-- Hosting a remote build cache or replacing the build system.
-- Automatically changing task inputs or deleting caches.
-- Claiming that all executed tasks represent wasted work.
-- Replacing the entire Develocity product.
-- LLM-dependent explanations or source uploads.
-
-## Existing tools and differentiation
-
-Gradle already documents cache-miss debugging and explicitly identifies Develocity Build Scan Comparison as an automated option. CacheWhy's opportunity is a focused, local, open-source comparison and explanation workflow. This is an execution and usability opportunity, not a claim that cache diagnostics have never existed.
-
-Turborepo also provides run summaries and lists existing community viewers. A summary viewer alone is insufficient differentiation. Validate that CacheWhy explains a concrete change more clearly and supports the developer's actual workflow before expanding adapters.
-
-- [Turborepo summaries and existing viewers](https://turborepo.dev/docs/reference/run)
-- [Next.js CI build cache](https://nextjs.org/docs/app/guides/ci-build-caching)
-- [Next.js application caching](https://nextjs.org/docs/app/getting-started/caching)
-
-- [Gradle: debugging build cache misses](https://docs.gradle.org/current/userguide/build_cache_debugging.html)
-- [Gradle: build cache concepts](https://docs.gradle.org/current/userguide/build_cache_concepts.html)
-- [Gradle: common caching problems](https://docs.gradle.org/current/userguide/common_caching_problems.html)
-
-## Contribution and project health
-
-Useful early contributions are minimal reproducible builds, documented capture limitations, and fixtures with known explanations. Never submit proprietary source, secrets, or unreviewed build captures. Adapter support must declare the exact tool versions tested.
-
-The release should be judged by correct explanations, setup effort, and resolved investigations. GitHub stars are a possible outcome, not a validation metric by themselves.
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+<p align="center">Made with ♥ by <a href="https://github.com/straumandi"><strong>Andreas Armanious</strong></a><br/><sub>Independent developer tools. Built with care.</sub></p>

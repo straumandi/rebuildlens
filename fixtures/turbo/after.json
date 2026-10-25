@@ -1,0 +1,239 @@
+{
+  "id": "3KnjDHfJOrMh1iFeHQNnHYOtt3P",
+  "version": "1",
+  "turboVersion": "2.10.13",
+  "execution": {
+    "startTime": 1792200103911,
+    "endTime": 1792200104359
+  },
+  "globalCacheInputs": {
+    "files": {}
+  },
+  "tasks": [
+    {
+      "taskId": "@fixture/api#build",
+      "task": "build",
+      "package": "@fixture/api",
+      "hash": "5476628db6885586",
+      "inputs": {
+        "package.json": "77f57d484d4010f9d2ff6c05cc7ae694790675d5",
+        "src/index.js": "0c1121e05f3db637d9eebb049943b895adf02d60"
+      },
+      "hashOfExternalDependencies": "459c029558afe716",
+      "cache": {
+        "local": true,
+        "remote": false,
+        "status": "HIT",
+        "source": "LOCAL",
+        "timeSaved": 183,
+        "dirtyHash": "c1b367c5febe2f11e5908ff7fb73b8ec6d86a66dbe6cb9bc558aa30a1844a900"
+      },
+      "execution": {
+        "startTime": 1792200103920,
+        "endTime": 1792200103921,
+        "exitCode": 0
+      },
+      "dependencies": [],
+      "resolvedTaskDefinition": {
+        "inputs": [
+          "package.json",
+          "src/**"
+        ],
+        "outputs": [
+          "dist/**"
+        ],
+        "dependsOn": [
+          "^build"
+        ],
+        "cache": true
+      }
+    },
+    {
+      "taskId": "@fixture/api#test",
+      "task": "test",
+      "package": "@fixture/api",
+      "hash": "037e469a9c44d035",
+      "inputs": {
+        ".turbo/turbo-build.log": "d05a8d07dd9e5ca6f8860f562ee8c3d2b33df561",
+        ".turbo/turbo-test.log": "5bc4cdc53daa18b8d70c2a26fd290e192015ac68",
+        "build.mjs": "d17353890620da2ce6f6e5795f8b0a3670befc19",
+        "dist/index.js": "0c1121e05f3db637d9eebb049943b895adf02d60",
+        "package.json": "77f57d484d4010f9d2ff6c05cc7ae694790675d5",
+        "src/index.js": "0c1121e05f3db637d9eebb049943b895adf02d60"
+      },
+      "hashOfExternalDependencies": "459c029558afe716",
+      "cache": {
+        "local": true,
+        "remote": false,
+        "status": "HIT",
+        "source": "LOCAL",
+        "timeSaved": 160,
+        "dirtyHash": "0422452b3dacbd3f146624bfd0e8e68070cbe7362ae59d8d4b30171516627130"
+      },
+      "execution": {
+        "startTime": 1792200103921,
+        "endTime": 1792200103921,
+        "exitCode": 0
+      },
+      "dependencies": [
+        "@fixture/api#build"
+      ],
+      "resolvedTaskDefinition": {
+        "inputs": [],
+        "outputs": [],
+        "dependsOn": [
+          "build"
+        ],
+        "cache": true
+      }
+    },
+    {
+      "taskId": "@fixture/shared#build",
+      "task": "build",
+      "package": "@fixture/shared",
+      "hash": "eeaae2681b0bcf52",
+      "inputs": {
+        "package.json": "c8cc4a0172cf1384e383d9ef3bfe373b91e378dd",
+        "src/index.js": "ab80d3743bd91d04f00234d4b61b956c0879491f"
+      },
+      "hashOfExternalDependencies": "459c029558afe716",
+      "cache": {
+        "local": false,
+        "remote": false,
+        "status": "MISS",
+        "timeSaved": 0
+      },
+      "execution": {
+        "startTime": 1792200103920,
+        "endTime": 1792200104072,
+        "exitCode": 0
+      },
+      "dependencies": [],
+      "resolvedTaskDefinition": {
+        "inputs": [
+          "package.json",
+          "src/**"
+        ],
+        "outputs": [
+          "dist/**"
+        ],
+        "dependsOn": [
+          "^build"
+        ],
+        "cache": true
+      }
+    },
+    {
+      "taskId": "@fixture/shared#test",
+      "task": "test",
+      "package": "@fixture/shared",
+      "hash": "a0fc5e71d33aaba4",
+      "inputs": {
+        ".turbo/turbo-build.log": "326514c61fd75bb5b022f1d63f312e8dce598ea8",
+        ".turbo/turbo-test.log": "987e60f3e739345358830ebad630847cb0d5edef",
+        "build.mjs": "d17353890620da2ce6f6e5795f8b0a3670befc19",
+        "dist/index.js": "13760c41673facf2b39122b77ea47b3aca2c88e4",
+        "package.json": "c8cc4a0172cf1384e383d9ef3bfe373b91e378dd",
+        "src/index.js": "ab80d3743bd91d04f00234d4b61b956c0879491f"
+      },
+      "hashOfExternalDependencies": "459c029558afe716",
+      "cache": {
+        "local": false,
+        "remote": false,
+        "status": "MISS",
+        "timeSaved": 0
+      },
+      "execution": {
+        "startTime": 1792200104072,
+        "endTime": 1792200104221,
+        "exitCode": 0
+      },
+      "dependencies": [
+        "@fixture/shared#build"
+      ],
+      "resolvedTaskDefinition": {
+        "inputs": [],
+        "outputs": [],
+        "dependsOn": [
+          "build"
+        ],
+        "cache": true
+      }
+    },
+    {
+      "taskId": "@fixture/web#build",
+      "task": "build",
+      "package": "@fixture/web",
+      "hash": "c3712e9ecb7feb75",
+      "inputs": {
+        "package.json": "7bc98c9dc5a5bc18946946ec9ff7a0fa8c0afca4",
+        "src/index.js": "db6d6a00b327031ff8d7e216dc4b2525f0649e6d"
+      },
+      "hashOfExternalDependencies": "459c029558afe716",
+      "cache": {
+        "local": false,
+        "remote": false,
+        "status": "MISS",
+        "timeSaved": 0
+      },
+      "execution": {
+        "startTime": 1792200104072,
+        "endTime": 1792200104222,
+        "exitCode": 0
+      },
+      "dependencies": [
+        "@fixture/shared#build"
+      ],
+      "resolvedTaskDefinition": {
+        "inputs": [
+          "package.json",
+          "src/**"
+        ],
+        "outputs": [
+          "dist/**"
+        ],
+        "dependsOn": [
+          "^build"
+        ],
+        "cache": true
+      }
+    },
+    {
+      "taskId": "@fixture/web#test",
+      "task": "test",
+      "package": "@fixture/web",
+      "hash": "9609b043f7510d10",
+      "inputs": {
+        ".turbo/turbo-build.log": "38ea368fb1121ceb7e5f3d7aa917817d005c5527",
+        ".turbo/turbo-test.log": "f68aebe7ae5504b5e57a8754f9634950ec6a2021",
+        "build.mjs": "d17353890620da2ce6f6e5795f8b0a3670befc19",
+        "dist/index.js": "db6d6a00b327031ff8d7e216dc4b2525f0649e6d",
+        "package.json": "7bc98c9dc5a5bc18946946ec9ff7a0fa8c0afca4",
+        "src/index.js": "db6d6a00b327031ff8d7e216dc4b2525f0649e6d"
+      },
+      "hashOfExternalDependencies": "459c029558afe716",
+      "cache": {
+        "local": false,
+        "remote": false,
+        "status": "MISS",
+        "timeSaved": 0
+      },
+      "execution": {
+        "startTime": 1792200104222,
+        "endTime": 1792200104359,
+        "exitCode": 0
+      },
+      "dependencies": [
+        "@fixture/web#build"
+      ],
+      "resolvedTaskDefinition": {
+        "inputs": [],
+        "outputs": [],
+        "dependsOn": [
+          "build"
+        ],
+        "cache": true
+      }
+    }
+  ]
+}
