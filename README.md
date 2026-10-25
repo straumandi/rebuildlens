@@ -65,7 +65,14 @@ cargo run -- compare before.json after.json
 cargo run -- compare before.json after.json --open
 cargo run -- compare before.json after.json --json
 cargo run -- compare before.json after.json --output report.html --html
+
+# Keep each summary with a provenance manifest; compare accepts the bundles too
+cargo run -- capture before.json --output before.capture
+cargo run -- capture after.json --output after.capture
+cargo run -- compare before.capture after.capture
 ```
+
+A capture bundle is a new directory holding the unchanged Turbo summary and a `manifest.json` written last. The manifest records the producer, adapter and Turbo version, that the evidence is an imported summary, and how complete each kind of evidence is. An interrupted capture has no manifest and is refused, and existing paths are never replaced. Dry-run JSON (`--dry=json`) is refused as evidence that a build ran. Builds that share no tasks are not comparable. Missing hashes or fingerprints stay unknown instead of being treated as unchanged. See [capture evidence](docs/CAPTURE.md).
 
 `--no-browser` prints the local session link; `--port` selects a port (random by default). Local sessions accept new summary pairs through the browser; imported commands never execute. HTML export is a self-contained, readable JSON evidence document. Existing output files are not overwritten.
 

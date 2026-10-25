@@ -1,3 +1,4 @@
+use crate::capture::{self, Capture};
 use anyhow::{Context, Result, ensure};
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -84,6 +85,7 @@ pub enum Rule {
     UpstreamLink,
     ChangedKey,
     SameKeyMiss,
+    MissingEvidence,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
@@ -97,6 +99,8 @@ pub struct Run {
     pub version: String,
     #[schemars(range(min = 0))]
     pub duration_ms: Option<f64>,
+    /// Provenance and per-capability completeness of this build's evidence.
+    pub capture: Capture,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -218,34 +222,12 @@ fn text(v: &Value, key: &str) -> Option<String> {
     v.get(key).and_then(Value::as_str).map(str::to_owned)
 }
 fn task_map(v: &Value) -> Result<BTreeMap<String, &Value>> {
-    ensure!(
-        v["version"].as_str() == Some("1"),
-        "Unsupported Turbo summary schema. Expected version \"1\"."
-    );
-    ensure!(
-        v["turboVersion"]
-            .as_str()
-            .is_some_and(|s| s.starts_with("2.")),
-        "This adapter supports Turbo 2.x summaries only."
-    );
-    let tasks = v["tasks"]
-        .as_array()
-        .context("Missing tasks; provide actual Turbo run summaries")?;
-    ensure!(
-        !tasks.is_empty() && tasks.len() <= 10_000,
-        "Expected 1–10000 tasks"
-    );
     let mut map = BTreeMap::new();
-    for task in tasks {
+    for task in capture::summary_tasks(v)? {
         let id = task["taskId"].as_str().context("Task has no taskId")?;
-        ensure!(id.len() <= 1024, "Task ID too long");
         ensure!(
             map.insert(id.to_owned(), task).is_none(),
             "Duplicate task identity: {id}"
-        );
-        ensure!(
-            task["cache"]["status"].as_str().is_some() && task["execution"].is_object(),
-            "Dry-run or incomplete evidence: task {id} needs cache status and actual execution metadata"
         );
     }
     Ok(map)
@@ -254,6 +236,12 @@ fn status(v: Option<&Value>) -> CacheStatus {
     let Some(v) = v else {
         return CacheStatus::Unavailable;
     };
+    if v["cache"]["status"].as_str() == Some("HIT") {
+        return CacheStatus::Hit;
+    }
+    if !capture::execution_present(&v["execution"]) {
+        return CacheStatus::Unknown;
+    }
     if v["execution"]["exitCode"].as_i64().is_some_and(|x| x != 0) {
         return CacheStatus::Failed;
     }
@@ -264,6 +252,9 @@ fn status(v: Option<&Value>) -> CacheStatus {
     }
 }
 fn changed_map(a: &Value, b: &Value, key: &str, kind: DifferenceKind, out: &mut Vec<Difference>) {
+    if key == "inputs" && (!capture::inputs_present(&a[key]) || !capture::inputs_present(&b[key])) {
+        return;
+    }
     if let (Some(a), Some(b)) = (a[key].as_object(), b[key].as_object()) {
         let keys: BTreeSet<_> = a.keys().chain(b.keys()).collect();
         for k in keys {
@@ -285,29 +276,57 @@ fn hash(v: &Value) -> Option<&str> {
 fn key_changed(a: &Value, b: &Value) -> bool {
     hash(a).zip(hash(b)).is_some_and(|(a, b)| a != b)
 }
-fn run(v: &Value) -> Run {
-    Run {
+fn run(v: &Value) -> Result<Run> {
+    Ok(Run {
         id: text(v, "id").unwrap_or("unnamed".into()),
         tool: "Turborepo task cache".into(),
         version: text(v, "turboVersion").unwrap_or_default(),
         duration_ms: elapsed(v),
+        capture: capture::describe(v)?,
+    })
+}
+/// Keeps a joined list within the report's 4096-character difference bound.
+fn joined(items: &[&str]) -> String {
+    let mut text = items.join(", ");
+    if text.encode_utf16().count() > 4096 {
+        let mut used = 0;
+        text = text
+            .chars()
+            .take_while(|c| {
+                used += c.len_utf16();
+                used <= 4080
+            })
+            .collect();
+        text.push_str(" … [truncated]");
     }
+    text
 }
 pub fn analyze(value: Value) -> Result<Report> {
     let a = &value["before"];
     let b = &value["after"];
     let am = task_map(a)?;
     let bm = task_map(b)?;
-    ensure!(
-        a["turboVersion"] == b["turboVersion"],
-        "Tool versions differ; record comparable captures with the same Turbo version"
-    );
+    let comparability = capture::comparability(a, b)?;
+    let (before_run, after_run) = (run(a)?, run(b)?);
     let mut warnings=vec!["Task cache evidence only. Inner Next.js compiler/runtime caches were not observed. Input fingerprints do not reveal file text or prove an input is unnecessary.".into()];
+    warnings.extend(comparability);
+    for (label, capture) in [
+        ("First", &before_run.capture),
+        ("Second", &after_run.capture),
+    ] {
+        for (name, completeness) in capture.completeness.gaps() {
+            warnings.push(format!(
+                "{label} build: {name} are {}. Comparisons that need them stay unknown.",
+                completeness.as_str()
+            ));
+        }
+    }
     let global_changed = a["globalCacheInputs"] != b["globalCacheInputs"];
     if global_changed {
         warnings.push("Global cache metadata differs. Environment values and command text are deliberately omitted from this report; inspect original summaries locally.".into());
     }
     let ids: BTreeSet<_> = am.keys().chain(bm.keys()).cloned().collect();
+    // Only two recorded hashes can show a change; a missing hash is unknown, not different.
     let changed_ids: BTreeSet<_> = bm
         .iter()
         .filter(|(id, t)| am.get(*id).is_some_and(|p| key_changed(p, t)))
@@ -322,9 +341,14 @@ pub fn analyze(value: Value) -> Result<Report> {
         let t = bv.or(av).unwrap();
         let mut changes = Vec::new();
         changed_map(a, b, "inputs", DifferenceKind::File, &mut changes);
-        if a["hashOfExternalDependencies"] != b["hashOfExternalDependencies"]
-            && av.is_some()
-            && bv.is_some()
+        let paired = av.is_some() && bv.is_some();
+        // Fingerprints and definitions are compared only when both builds recorded them.
+        if let (Some(x), Some(y)) = (
+            a["hashOfExternalDependencies"].as_str(),
+            b["hashOfExternalDependencies"].as_str(),
+        ) && !x.is_empty()
+            && !y.is_empty()
+            && x != y
         {
             changes.push(Difference {
                 field: "External dependency fingerprint".into(),
@@ -333,9 +357,9 @@ pub fn analyze(value: Value) -> Result<Report> {
                 kind: DifferenceKind::Dependencies,
             });
         }
-        if a["resolvedTaskDefinition"] != b["resolvedTaskDefinition"]
-            && av.is_some()
-            && bv.is_some()
+        if a["resolvedTaskDefinition"].is_object()
+            && b["resolvedTaskDefinition"].is_object()
+            && a["resolvedTaskDefinition"] != b["resolvedTaskDefinition"]
         {
             changes.push(Difference {
                 field: "Task definition".into(),
@@ -343,6 +367,30 @@ pub fn analyze(value: Value) -> Result<Report> {
                 after: Some("Changed definition (values omitted)".into()),
                 kind: DifferenceKind::Configuration,
             });
+        }
+        if capture::graph_present(&a["dependencies"]) && capture::graph_present(&b["dependencies"])
+        {
+            let (x, y) = (
+                a["dependencies"].as_array().unwrap(),
+                b["dependencies"].as_array().unwrap(),
+            );
+            let names = |list: &Vec<Value>| -> BTreeSet<String> {
+                list.iter()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect()
+            };
+            let (x, y) = (names(x), names(y));
+            if x != y {
+                let removed: Vec<&str> = x.difference(&y).map(String::as_str).collect();
+                let added: Vec<&str> = y.difference(&x).map(String::as_str).collect();
+                changes.push(Difference {
+                    field: "Upstream tasks (removed → added)".into(),
+                    before: Some(joined(&removed)),
+                    after: Some(joined(&added)),
+                    kind: DifferenceKind::Dependencies,
+                });
+            }
         }
         let dependencies: Vec<String> = t["dependencies"]
             .as_array()
@@ -358,6 +406,10 @@ pub fn analyze(value: Value) -> Result<Report> {
             .collect();
         let before_status = status(av);
         let after_status = status(bv);
+        let hashes_known =
+            capture::fingerprint_present(&a["hash"]) && capture::fingerprint_present(&b["hash"]);
+        let inputs_known =
+            capture::inputs_present(&a["inputs"]) && capture::inputs_present(&b["inputs"]);
         let key_changed = key_changed(a, b);
         let files = changes
             .iter()
@@ -405,12 +457,19 @@ pub fn analyze(value: Value) -> Result<Report> {
                 "Captured task configuration or external dependency fingerprints differ.",
                 "Inspect the metadata changes alongside the native summary.",
             )
-        } else if hash(a).is_none() || hash(b).is_none() {
+        } else if !hashes_known {
             (
-                Rule::Unknown,
-                "The task key is unavailable.",
-                "One or both summaries lack a nonempty task hash. Missing evidence cannot establish that the key stayed the same or changed.",
-                "Capture complete native task hashes before investigating key changes or cache availability.",
+                Rule::MissingEvidence,
+                "Task hashes are unavailable.",
+                "At least one build did not record this task's hash, so a changed or unchanged key cannot be established. Missing evidence is not treated as equal.",
+                "Capture both builds with `turbo run --summarize` so each task records its hash.",
+            )
+        } else if !inputs_known {
+            (
+                Rule::MissingEvidence,
+                "The file fingerprints are unavailable.",
+                "At least one build did not record usable file input fingerprints. Missing evidence cannot establish changed or unchanged files, or attribute this miss to an upstream task.",
+                "Capture both builds with file input fingerprints, then compare again.",
             )
         } else if !changed_dependencies.is_empty() && key_changed {
             (
@@ -434,7 +493,7 @@ pub fn analyze(value: Value) -> Result<Report> {
                 "Check cache configuration and storage diagnostics. Do not delete correctness inputs.",
             )
         };
-        if av.is_some() && bv.is_some() && (!a["inputs"].is_object() || !b["inputs"].is_object()) {
+        if paired && !inputs_known {
             warnings.push(format!(
                 "{id}: file fingerprints unavailable in one or both summaries."
             ));
@@ -465,8 +524,8 @@ pub fn analyze(value: Value) -> Result<Report> {
         schema_version: ReportVersion,
         product: "RebuildLens".into(),
         source: "imported Turbo summaries".into(),
-        before: run(&value["before"]),
-        after: run(&value["after"]),
+        before: before_run,
+        after: after_run,
         tasks,
         warnings,
     };
@@ -478,10 +537,50 @@ mod tests {
     use super::*;
     use serde_json::json;
     fn summary(hash: &str, input: &str, status: &str) -> Value {
-        json!({"version":"1","turboVersion":"2.10.13","id":"run","tasks":[{"taskId":"web#build","task":"build","package":"web","hash":hash,"inputs":{"src/a.ts":input},"cache":{"status":status},"execution":{"startTime":1,"endTime":10,"exitCode":0},"dependencies":[]}]})
+        json!({"version":"1","turboVersion":"2.10.13","id":"run","execution":{"startTime":1,"endTime":10},"tasks":[{"taskId":"web#build","task":"build","package":"web","hash":hash,"inputs":{"src/a.ts":input},"cache":{"status":status},"execution":{"startTime":1,"endTime":10,"exitCode":0},"dependencies":[]}]})
     }
     fn pair(a: Value, b: Value) -> Value {
         json!({"before":a,"after":b})
+    }
+    #[test]
+    fn redacted_empty_and_unfinished_native_evidence_is_not_a_known_miss() {
+        for field in ["hash", "inputs", "execution"] {
+            let mut a = summary("a", "x", "MISS");
+            a["tasks"][0][field] = match field {
+                "hash" => json!(""),
+                "inputs" => json!({"redacted":null}),
+                _ => json!({}),
+            };
+            let r = analyze(pair(a.clone(), a)).unwrap();
+            assert!(matches!(
+                r.tasks[0].rule,
+                Rule::MissingEvidence | Rule::Unknown
+            ));
+            assert!(r.tasks[0].changes.is_empty());
+        }
+    }
+    #[test]
+    fn empty_upstream_hash_is_not_linked_and_missing_inputs_do_not_claim_a_changed_key() {
+        let mut a = summary("a", "x", "MISS");
+        a["tasks"][0]["inputs"] = json!({"redacted":null});
+        let report = analyze(pair(a.clone(), a)).unwrap();
+        assert_eq!(report.tasks[0].rule, Rule::MissingEvidence);
+        assert!(!report.tasks[0].title.contains("key changed"));
+        let mut a = summary("web-a", "x", "MISS");
+        let mut b = summary("web-b", "x", "MISS");
+        let mut upstream = a["tasks"][0].clone();
+        upstream["taskId"] = json!("lib#build");
+        upstream["hash"] = json!("");
+        a["tasks"].as_array_mut().unwrap().push(upstream.clone());
+        upstream["hash"] = json!("known");
+        b["tasks"].as_array_mut().unwrap().push(upstream);
+        for v in [&mut a, &mut b] {
+            v["tasks"][0]["dependencies"] = json!(["lib#build"]);
+        }
+        let report = analyze(pair(a, b)).unwrap();
+        let web = report.tasks.iter().find(|t| t.id == "web#build").unwrap();
+        assert!(web.changed_dependencies.is_empty());
+        assert_eq!(web.rule, Rule::ChangedKey);
     }
     #[test]
     fn files_explain_changed_evidence() {
@@ -533,6 +632,129 @@ mod tests {
         );
     }
     #[test]
+    fn missing_hashes_are_unknown_not_an_unchanged_key() {
+        for side in [0, 1, 2] {
+            let mut a = summary("a", "x", "HIT");
+            let mut b = summary("a", "x", "MISS");
+            for (i, s) in [&mut a, &mut b].into_iter().enumerate() {
+                if side == i || side == 2 {
+                    s["tasks"][0].as_object_mut().unwrap().remove("hash");
+                }
+            }
+            let r = analyze(pair(a, b)).unwrap();
+            assert_eq!(r.tasks[0].rule, Rule::MissingEvidence, "side {side}");
+            assert!(r.warnings.iter().any(|w| w.contains("task hashes are")));
+        }
+    }
+    #[test]
+    fn a_changed_key_without_file_fingerprints_is_not_attributed() {
+        let a = summary("a", "x", "HIT");
+        let mut b = summary("b", "x", "MISS");
+        b["tasks"][0].as_object_mut().unwrap().remove("inputs");
+        let r = analyze(pair(a, b)).unwrap();
+        assert_eq!(r.tasks[0].rule, Rule::MissingEvidence);
+        assert!(
+            r.tasks[0]
+                .title
+                .contains("file fingerprints are unavailable")
+        );
+    }
+    fn two_tasks(lib_hash: Option<&str>, web_deps: &[&str]) -> Value {
+        let mut v = summary("w", "x", "MISS");
+        v["tasks"][0]["dependencies"] = json!(web_deps);
+        let mut lib = v["tasks"][0].clone();
+        lib["taskId"] = "lib#build".into();
+        lib["dependencies"] = json!([]);
+        match lib_hash {
+            Some(h) => lib["hash"] = h.into(),
+            None => {
+                lib.as_object_mut().unwrap().remove("hash");
+            }
+        }
+        v["tasks"].as_array_mut().unwrap().push(lib);
+        v
+    }
+    #[test]
+    fn an_upstream_link_needs_two_recorded_hashes() {
+        let r = analyze(pair(
+            two_tasks(Some("l1"), &["lib#build"]),
+            two_tasks(None, &["lib#build"]),
+        ))
+        .unwrap();
+        let web = r.tasks.iter().find(|t| t.id == "web#build").unwrap();
+        assert!(web.changed_dependencies.is_empty());
+        let r = analyze(pair(
+            two_tasks(Some("l1"), &["lib#build"]),
+            two_tasks(Some("l2"), &["lib#build"]),
+        ))
+        .unwrap();
+        let web = r.tasks.iter().find(|t| t.id == "web#build").unwrap();
+        assert_eq!(web.changed_dependencies, ["lib#build"]);
+    }
+    #[test]
+    fn invalid_graph_entries_do_not_establish_removed_edges() {
+        for invalid in [json!([null]), json!([""]), json!([23]), Value::Null] {
+            let mut a = summary("a", "x", "MISS");
+            a["tasks"][0]["dependencies"] = json!(["lib#build"]);
+            let mut b = a.clone();
+            b["tasks"][0]["dependencies"] = invalid;
+            let r = analyze(pair(a, b)).unwrap();
+            assert!(
+                !r.tasks[0]
+                    .changes
+                    .iter()
+                    .any(|c| c.field.starts_with("Upstream tasks"))
+            );
+            assert_ne!(r.tasks[0].rule, Rule::ChangedMetadata);
+            assert_ne!(
+                r.after.capture.completeness.task_graph,
+                capture::Completeness::Complete
+            );
+        }
+    }
+    #[test]
+    fn task_graph_changes_are_recorded_differences() {
+        let r = analyze(pair(
+            two_tasks(Some("l"), &[]),
+            two_tasks(Some("l"), &["lib#build"]),
+        ))
+        .unwrap();
+        let web = r.tasks.iter().find(|t| t.id == "web#build").unwrap();
+        let change = &web.changes[0];
+        assert_eq!(change.kind, DifferenceKind::Dependencies);
+        assert_eq!(change.after.as_deref(), Some("lib#build"));
+        assert_eq!(web.rule, Rule::ChangedMetadata);
+    }
+    #[test]
+    fn a_fingerprint_recorded_in_one_build_only_is_not_a_change() {
+        let mut a = summary("a", "x", "HIT");
+        a["tasks"][0]["hashOfExternalDependencies"] = "d".into();
+        let b = summary("a", "x", "MISS");
+        let r = analyze(pair(a, b)).unwrap();
+        assert!(r.tasks[0].changes.is_empty());
+        assert_eq!(r.tasks[0].rule, Rule::SameKeyMiss);
+        assert!(
+            r.warnings
+                .iter()
+                .any(|w| w.contains("external dependency fingerprints are"))
+        );
+    }
+    #[test]
+    fn reports_carry_each_capture_and_reject_unrelated_builds() {
+        let r = analyze(pair(summary("a", "x", "HIT"), summary("b", "y", "MISS"))).unwrap();
+        assert_eq!(
+            r.after.capture.origin,
+            capture::EvidenceOrigin::ImportedSummary
+        );
+        assert_eq!(r.after.capture.task_count, 1);
+        let mut other = summary("a", "x", "HIT");
+        other["tasks"][0]["taskId"] = "api#test".into();
+        let error = analyze(pair(summary("a", "x", "HIT"), other))
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("share no tasks"), "{error}");
+    }
+    #[test]
     fn unrecognized_cache_status_is_unknown_not_a_miss() {
         let r = analyze(pair(summary("a", "x", "HIT"), summary("b", "y", "PARTIAL"))).unwrap();
         assert_eq!(r.tasks[0].after_status, CacheStatus::Unknown);
@@ -551,7 +773,7 @@ mod tests {
                     b["tasks"][0]["hash"] = missing.clone();
                 }
                 let r = analyze(pair(a, b)).unwrap();
-                assert_eq!(r.tasks[0].rule, Rule::Unknown);
+                assert_eq!(r.tasks[0].rule, Rule::MissingEvidence);
                 assert_eq!(r.tasks[0].after_status, CacheStatus::Miss);
             }
         }
@@ -611,7 +833,10 @@ mod tests {
         let mut a = summary("a", "x", "HIT");
         a["tasks"][0]["package"] = json!("p".repeat(ID_MAX + 1));
         let error = analyze(pair(a.clone(), a)).unwrap_err().to_string();
-        assert!(error.contains("`tasks[].package` exceeds 1024"), "{error}");
+        assert!(
+            error.contains("tasks[].package is longer than 1024"),
+            "{error}"
+        );
         let mut hash = summary("a", "x", "HIT");
         hash["tasks"][0]["hash"] = json!("h".repeat(SHORT_MAX + 1));
         assert!(analyze(pair(hash.clone(), hash)).is_err());

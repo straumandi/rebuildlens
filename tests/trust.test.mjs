@@ -91,7 +91,7 @@ test('credentials, cross-site requests and malformed summaries are rejected as A
     await rejects(
       await api('/compare', { method: 'POST', body: JSON.stringify(long) }),
       422,
-      /`tasks\[\]\.package` exceeds 1024/,
+      /tasks\[\]\.package is longer than 1024/,
     );
     // Imported command text and environment values are never copied into a report.
     const hostile = await summaries();
