@@ -138,8 +138,8 @@ export function Export({ report }: { report: unknown }) {
         credential or source snapshot.
       </p>
       <p>
-        Project names, paths, image identities, and captured diagnostic text may still be sensitive.
-        Review before sharing.
+        Package and task names, input file paths, hashes and run IDs may still be sensitive. Review
+        before sharing.
       </p>
       <pre role="region" aria-label="Exported evidence" className="export-code" tabIndex={0}>
         {JSON.stringify(report, null, 2)}

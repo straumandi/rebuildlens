@@ -20,3 +20,5 @@ schemars = "1"
 [target.'cfg(unix)'.dependencies]
 # Nonblocking, no-follow opens for untrusted regular evidence files.
 libc = "0.2"
+[dev-dependencies]
+proptest = "1"

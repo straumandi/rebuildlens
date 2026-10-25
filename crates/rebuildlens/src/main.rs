@@ -1,7 +1,9 @@
 mod api;
 mod bundle;
 mod capture;
+mod assets;
 mod model;
+mod privacy;
 mod server;
 include!("common.rs");
 use anyhow::Result;
@@ -11,7 +13,7 @@ use std::path::PathBuf;
 #[command(
     version,
     about = "Find out why your build rebuilt.",
-    after_help = "Start: rebuildlens demo\nSource preview: pnpm install && pnpm build:web\nImports actual Turbo summaries (turbo run --summarize). Does not execute imported commands.\n\nKeep a summary with its provenance:\n  rebuildlens capture .turbo/runs/<id>.json --output before.capture\n  rebuildlens compare before.capture after.capture"
+    after_help = "Start: rebuildlens demo\nImports actual Turbo summaries (turbo run --summarize). Does not execute imported commands.\n\nKeep a summary with its provenance:\n  rebuildlens capture .turbo/runs/<id>.json --output before.capture\n  rebuildlens compare before.capture after.capture"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -111,9 +113,8 @@ async fn run(cli: Cli) -> Result<u8> {
             Ok(0)
         }
         Commands::Demo { no_browser, port } => {
-            let r: model::Report = serde_json::from_value(read(
-                &server::workspace().join("packages/contracts/demo.json"),
-            )?)?;
+            let r: model::Report =
+                serde_json::from_value(read(&assets::Assets::locate()?.sample)?)?;
             server::serve(r, port, no_browser).await?;
             Ok(0)
         }
