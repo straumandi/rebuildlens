@@ -747,7 +747,7 @@ mod tests {
                     b["tasks"][0]["hash"] = missing.clone();
                 }
                 let r = analyze(pair(a, b)).unwrap();
-                assert_eq!(r.tasks[0].rule, Rule::Unknown);
+                assert_eq!(r.tasks[0].rule, Rule::MissingEvidence);
                 assert_eq!(r.tasks[0].after_status, CacheStatus::Miss);
             }
         }
@@ -807,7 +807,10 @@ mod tests {
         let mut a = summary("a", "x", "HIT");
         a["tasks"][0]["package"] = json!("p".repeat(ID_MAX + 1));
         let error = analyze(pair(a.clone(), a)).unwrap_err().to_string();
-        assert!(error.contains("`tasks[].package` exceeds 1024"), "{error}");
+        assert!(
+            error.contains("tasks[].package is longer than 1024"),
+            "{error}"
+        );
         let mut hash = summary("a", "x", "HIT");
         hash["tasks"][0]["hash"] = json!("h".repeat(SHORT_MAX + 1));
         assert!(analyze(pair(hash.clone(), hash)).is_err());
