@@ -5,6 +5,7 @@ The first source preview implements a useful comparison workflow; the broader im
 ## Implemented
 
 - Rust CLI and bounded Turbo 2.x/schema 1 summary parser, paired-task matching, deterministic findings, JSON Schema and report contracts.
+- Versioned capture manifests (producer, adapter, tool version, imported-summary origin, per-capability completeness) and immutable capture bundles; dry-run refusal, comparability checks and missing-evidence findings. See [capture evidence](CAPTURE.md).
 - Changed file/dependency/configuration evidence, native dependency links, unmatched/missing evidence, actual cache outcomes, and explicit unknown causes.
 - Authenticated, Host/Origin-checked loopback server. Browser evidence imports are analysis-only and cannot execute commands.
 - React task inspector, search/filters, evidence tabs, dependency navigation, copy, reviewed JSON export, light/dark themes, keyboard and mobile layouts.

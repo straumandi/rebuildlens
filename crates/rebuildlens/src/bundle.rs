@@ -1,0 +1,213 @@
+//! Capture bundles on disk: a directory with the unchanged native Turbo summary and a
+//! `manifest.json` describing it. The manifest is written last, atomically, so an interrupted
+//! capture has no manifest and is never read as complete. Bundles are never modified.
+use crate::capture::{self, Capture};
+use anyhow::{Context, Result, bail, ensure};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::{
+    fs::{self, File, OpenOptions},
+    io::{Read, Write},
+    path::Path,
+};
+
+pub const MANIFEST: &str = "manifest.json";
+pub const NATIVE: &str = "turbo-summary.json";
+/// Same budget as a summary passed directly to `compare`.
+pub const NATIVE_MAX: u64 = 8 * 1024 * 1024;
+const MANIFEST_MAX: u64 = 64 * 1024;
+
+/// `manifest.json`. `nativeBytes` lets a reader detect a truncated or replaced summary.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Manifest {
+    pub capture: Capture,
+    #[schemars(length(max = 64))]
+    pub native_file: String,
+    #[schemars(range(max = NATIVE_MAX))]
+    pub native_bytes: u64,
+}
+
+fn read_limited(path: &Path, max: u64, what: &str) -> Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    File::open(path)
+        .with_context(|| format!("{what} {} could not be opened", path.display()))?
+        .take(max + 1)
+        .read_to_end(&mut bytes)?;
+    ensure!(
+        bytes.len() as u64 <= max,
+        "{what} {} exceeds {} KiB",
+        path.display(),
+        max / 1024
+    );
+    Ok(bytes)
+}
+
+/// Creates a new bundle from a native summary. Fails if `output` exists.
+pub fn create(summary: &Path, output: &Path) -> Result<Manifest> {
+    let bytes = read_limited(summary, NATIVE_MAX, "Turbo summary")?;
+    let value: Value = serde_json::from_slice(&bytes)
+        .with_context(|| format!("{} is not JSON", summary.display()))?;
+    let capture = capture::describe(&value)?;
+    fs::create_dir(output).with_context(|| {
+        format!(
+            "Cannot create capture {}. Choose a new path; existing captures are never replaced.",
+            output.display()
+        )
+    })?;
+    let native = output.join(NATIVE);
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&native)?;
+    file.write_all(&bytes)?;
+    file.sync_all()?;
+    let manifest = Manifest {
+        capture,
+        native_file: NATIVE.into(),
+        native_bytes: bytes.len() as u64,
+    };
+    let temporary = output.join(format!(".{MANIFEST}.partial"));
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temporary)?;
+    file.write_all(&serde_json::to_vec_pretty(&manifest)?)?;
+    file.sync_all()?;
+    // The rename is the commit point: before it, the bundle has no manifest.
+    fs::rename(&temporary, output.join(MANIFEST))?;
+    Ok(manifest)
+}
+
+/// Reads a bundle and returns its native summary after checking that the manifest is present,
+/// supported and still describes that summary.
+pub fn open(dir: &Path) -> Result<(Manifest, Value)> {
+    let shown = dir.display();
+    let manifest_path = dir.join(MANIFEST);
+    if !manifest_path.is_file() {
+        bail!(
+            "Capture {shown} is incomplete: {MANIFEST} is missing, so it was interrupted or is not a RebuildLens capture. Record it again."
+        );
+    }
+    let manifest: Manifest =
+        serde_json::from_slice(&read_limited(&manifest_path, MANIFEST_MAX, "Manifest")?)
+            .with_context(|| format!("Capture {shown} has an unreadable manifest"))?;
+    ensure!(
+        manifest.native_file == NATIVE,
+        "Capture {shown} names an unexpected evidence file"
+    );
+    let bytes = read_limited(&dir.join(NATIVE), NATIVE_MAX, "Captured summary")?;
+    ensure!(
+        bytes.len() as u64 == manifest.native_bytes,
+        "Capture {shown} was modified: its summary has {} bytes, the manifest recorded {}",
+        bytes.len(),
+        manifest.native_bytes
+    );
+    let value: Value = serde_json::from_slice(&bytes)?;
+    let described = capture::describe(&value)?;
+    // Producer version may differ between the writer and this reader; the evidence may not.
+    ensure!(
+        Capture {
+            producer: manifest.capture.producer.clone(),
+            ..described
+        } == manifest.capture,
+        "Capture {shown} does not match its manifest; the summary was replaced or edited"
+    );
+    Ok((manifest, value))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn folder() -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("rebuildlens-bundle-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&dir).unwrap();
+        dir
+    }
+    fn summary(dir: &Path) -> std::path::PathBuf {
+        let path = dir.join("summary.json");
+        fs::copy(
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../fixtures/turbo/before.json"
+            ),
+            &path,
+        )
+        .unwrap();
+        path
+    }
+    #[test]
+    fn a_bundle_keeps_native_evidence_and_reopens() {
+        let dir = folder();
+        let source = summary(&dir);
+        let out = dir.join("capture");
+        let written = create(&source, &out).unwrap();
+        assert_eq!(
+            fs::read(out.join(NATIVE)).unwrap(),
+            fs::read(&source).unwrap()
+        );
+        let (read, value) = open(&out).unwrap();
+        assert_eq!(read, written);
+        assert_eq!(value["turboVersion"], written.capture.tool_version.as_str());
+        let mut names: Vec<_> = fs::read_dir(&out)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        assert_eq!(names, [MANIFEST, NATIVE]);
+        let error = create(&source, &out).unwrap_err().to_string();
+        assert!(error.contains("never replaced"), "{error}");
+        fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn interrupted_or_modified_bundles_are_never_complete() {
+        let dir = folder();
+        let source = summary(&dir);
+        let out = dir.join("capture");
+        create(&source, &out).unwrap();
+        // Interrupted before the commit point: only the partial manifest exists.
+        fs::rename(out.join(MANIFEST), out.join(format!(".{MANIFEST}.partial"))).unwrap();
+        let error = open(&out).unwrap_err().to_string();
+        assert!(error.contains("is incomplete"), "{error}");
+        fs::rename(out.join(format!(".{MANIFEST}.partial")), out.join(MANIFEST)).unwrap();
+        // Truncated summary.
+        let original = fs::read(out.join(NATIVE)).unwrap();
+        fs::write(out.join(NATIVE), &original[..original.len() / 2]).unwrap();
+        assert!(open(&out).unwrap_err().to_string().contains("was modified"));
+        // Same size, different evidence: one task's cache status edited.
+        let edited = String::from_utf8(original.clone())
+            .unwrap()
+            .replacen("\"HIT\"", "\"MIS\"", 1);
+        assert_eq!(edited.len(), original.len());
+        fs::write(out.join(NATIVE), edited).unwrap();
+        assert!(
+            open(&out).is_ok(),
+            "status edits keep the described capabilities"
+        );
+        let removed = String::from_utf8(original)
+            .unwrap()
+            .replacen("\"inputs\"", "\"inputz\"", 1);
+        fs::write(out.join(NATIVE), removed).unwrap();
+        let error = open(&out).unwrap_err().to_string();
+        assert!(error.contains("does not match its manifest"), "{error}");
+        fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn dry_runs_are_refused_before_anything_is_written() {
+        let dir = folder();
+        let source = dir.join("dry.json");
+        let mut value: Value = serde_json::from_slice(&fs::read(summary(&dir)).unwrap()).unwrap();
+        value.as_object_mut().unwrap().remove("execution");
+        fs::write(&source, value.to_string()).unwrap();
+        let out = dir.join("capture");
+        assert!(
+            create(&source, &out)
+                .unwrap_err()
+                .to_string()
+                .contains("dry-run")
+        );
+        assert!(!out.exists());
+        fs::remove_dir_all(dir).unwrap();
+    }
+}

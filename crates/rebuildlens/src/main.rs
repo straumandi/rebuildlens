@@ -1,4 +1,6 @@
 mod api;
+mod bundle;
+mod capture;
 mod model;
 mod server;
 include!("common.rs");
@@ -9,7 +11,7 @@ use std::path::PathBuf;
 #[command(
     version,
     about = "Find out why your build rebuilt.",
-    after_help = "Start: rebuildlens demo\nSource preview: pnpm install && pnpm build:web\nImports actual Turbo summaries. Does not execute imported commands."
+    after_help = "Start: rebuildlens demo\nSource preview: pnpm install && pnpm build:web\nImports actual Turbo summaries (turbo run --summarize). Does not execute imported commands.\n\nKeep a summary with its provenance:\n  rebuildlens capture .turbo/runs/<id>.json --output before.capture\n  rebuildlens compare before.capture after.capture"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -17,7 +19,7 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Commands {
-    /// Compare actual Turbo run summaries (not dry-run JSON)
+    /// Compare actual Turbo run summaries or capture bundles (not dry-run JSON)
     Compare {
         before: PathBuf,
         after: PathBuf,
@@ -33,6 +35,15 @@ enum Commands {
         no_browser: bool,
         #[arg(long, default_value_t = 0)]
         port: u16,
+    },
+    /// Save a Turbo run summary as an immutable capture bundle with a provenance manifest
+    Capture {
+        summary: PathBuf,
+        /// New directory for the bundle; an existing path is never replaced
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long)]
+        json: bool,
     },
     /// Open a recorded real-build fixture comparison
     Demo {
@@ -72,6 +83,33 @@ async fn run(cli: Cli) -> Result<u8> {
             println!("{}", serde_json::to_string_pretty(&schema)?);
             Ok(0)
         }
+        Commands::Capture {
+            summary,
+            output,
+            json,
+        } => {
+            let manifest = bundle::create(&summary, &output)?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&manifest)?);
+            } else {
+                let c = &manifest.capture;
+                println!(
+                    "\n  ◈ RebuildLens · capture saved\n\n  {}\n  {} {} · {} tasks · imported summary (Turbo's own record of the build)\n",
+                    safe(&output.display().to_string()),
+                    c.tool,
+                    safe(&c.tool_version),
+                    c.task_count
+                );
+                let gaps = c.completeness.gaps();
+                if gaps.is_empty() {
+                    println!("  Every evidence capability is complete.\n");
+                }
+                for (name, completeness) in gaps {
+                    println!("  {name}: {}", completeness.as_str());
+                }
+            }
+            Ok(0)
+        }
         Commands::Demo { no_browser, port } => {
             let r: model::Report = serde_json::from_value(read(
                 &server::workspace().join("packages/contracts/demo.json"),
@@ -89,8 +127,9 @@ async fn run(cli: Cli) -> Result<u8> {
             no_browser,
             port,
         } => {
-            let report =
-                model::analyze(serde_json::json!({"before":read(&before)?,"after":read(&after)?}))?;
+            let report = model::analyze(
+                serde_json::json!({"before":evidence(&before)?,"after":evidence(&after)?}),
+            )?;
             if let Some(path) = output {
                 write_report(&report, &path, html)?;
             }
@@ -104,6 +143,14 @@ async fn run(cli: Cli) -> Result<u8> {
             }
             Ok(0)
         }
+    }
+}
+/// A capture bundle directory or a raw Turbo summary file.
+fn evidence(path: &std::path::Path) -> Result<serde_json::Value> {
+    if path.is_dir() {
+        Ok(bundle::open(path)?.1)
+    } else {
+        read(path)
     }
 }
 fn render(r: &model::Report) {

@@ -282,9 +282,11 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                   <Badge tone={task.rule === 'reused' ? 'good' : 'warn'}>
                     {task.rule === 'upstream-link'
                       ? 'Investigation path'
-                      : task.rule === 'reused'
-                        ? 'Observed reuse'
-                        : 'Observed evidence'}
+                      : task.rule === 'missing-evidence'
+                        ? 'Evidence unavailable'
+                        : task.rule === 'reused'
+                          ? 'Observed reuse'
+                          : 'Observed evidence'}
                   </Badge>
                   <span className="rule">{task.rule}</span>
                 </div>

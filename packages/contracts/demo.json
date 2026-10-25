@@ -6,13 +6,65 @@
     "id": "3KnjD9UFJs00pd8WrMWhsTaHC4t",
     "tool": "Turborepo task cache",
     "version": "2.10.13",
-    "durationMs": 192
+    "durationMs": 192,
+    "capture": {
+      "schemaVersion": 1,
+      "producer": {
+        "name": "rebuildlens",
+        "version": "0.1.0"
+      },
+      "adapter": {
+        "id": "turbo-run-summary",
+        "version": 1
+      },
+      "tool": "turbo",
+      "toolVersion": "2.10.13",
+      "origin": "imported-summary",
+      "runId": "3KnjD9UFJs00pd8WrMWhsTaHC4t",
+      "taskCount": 6,
+      "completeness": {
+        "execution": "complete",
+        "cacheStatus": "complete",
+        "taskHashes": "complete",
+        "inputFingerprints": "complete",
+        "dependencyFingerprints": "complete",
+        "taskGraph": "complete",
+        "taskDefinitions": "complete",
+        "globalInputs": "complete"
+      }
+    }
   },
   "after": {
     "id": "3KnjDHfJOrMh1iFeHQNnHYOtt3P",
     "tool": "Turborepo task cache",
     "version": "2.10.13",
-    "durationMs": 448
+    "durationMs": 448,
+    "capture": {
+      "schemaVersion": 1,
+      "producer": {
+        "name": "rebuildlens",
+        "version": "0.1.0"
+      },
+      "adapter": {
+        "id": "turbo-run-summary",
+        "version": 1
+      },
+      "tool": "turbo",
+      "toolVersion": "2.10.13",
+      "origin": "imported-summary",
+      "runId": "3KnjDHfJOrMh1iFeHQNnHYOtt3P",
+      "taskCount": 6,
+      "completeness": {
+        "execution": "complete",
+        "cacheStatus": "complete",
+        "taskHashes": "complete",
+        "inputFingerprints": "complete",
+        "dependencyFingerprints": "complete",
+        "taskGraph": "complete",
+        "taskDefinitions": "complete",
+        "globalInputs": "complete"
+      }
+    }
   },
   "tasks": [
     {

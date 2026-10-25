@@ -47,6 +47,25 @@
     "warnings"
   ],
   "$defs": {
+    "Adapter": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "version": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "version"
+      ]
+    },
     "CacheStatus": {
       "description": "Task outcome in one build. `UNAVAILABLE` means the task is absent from that build;\n`UNKNOWN` means Turbo reported a cache status this adapter does not interpret.",
       "type": "string",
@@ -56,6 +75,108 @@
         "FAILED",
         "UNAVAILABLE",
         "UNKNOWN"
+      ]
+    },
+    "Capabilities": {
+      "description": "Per-capability completeness. Missing or partial evidence stays unknown; it is never read as\nempty or unchanged.",
+      "type": "object",
+      "properties": {
+        "cacheStatus": {
+          "$ref": "#/$defs/Completeness"
+        },
+        "dependencyFingerprints": {
+          "$ref": "#/$defs/Completeness"
+        },
+        "execution": {
+          "$ref": "#/$defs/Completeness"
+        },
+        "globalInputs": {
+          "$ref": "#/$defs/Completeness"
+        },
+        "inputFingerprints": {
+          "$ref": "#/$defs/Completeness"
+        },
+        "taskDefinitions": {
+          "$ref": "#/$defs/Completeness"
+        },
+        "taskGraph": {
+          "$ref": "#/$defs/Completeness"
+        },
+        "taskHashes": {
+          "$ref": "#/$defs/Completeness"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "execution",
+        "cacheStatus",
+        "taskHashes",
+        "inputFingerprints",
+        "dependencyFingerprints",
+        "taskGraph",
+        "taskDefinitions",
+        "globalInputs"
+      ]
+    },
+    "Capture": {
+      "description": "What one capture contains. The same value is stored in a capture bundle and shown in every\nreport, whether the input was a bundle or a raw summary.",
+      "type": "object",
+      "properties": {
+        "adapter": {
+          "$ref": "#/$defs/Adapter"
+        },
+        "completeness": {
+          "$ref": "#/$defs/Capabilities"
+        },
+        "origin": {
+          "$ref": "#/$defs/EvidenceOrigin"
+        },
+        "producer": {
+          "$ref": "#/$defs/Producer"
+        },
+        "runId": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "const": 1
+        },
+        "taskCount": {
+          "type": "integer",
+          "format": "uint",
+          "maximum": 10000,
+          "minimum": 1
+        },
+        "tool": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "toolVersion": {
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "producer",
+        "adapter",
+        "tool",
+        "toolVersion",
+        "origin",
+        "runId",
+        "taskCount",
+        "completeness"
+      ]
+    },
+    "Completeness": {
+      "description": "How much of one kind of evidence is present across the captured tasks.",
+      "type": "string",
+      "enum": [
+        "complete",
+        "partial",
+        "missing"
       ]
     },
     "Difference": {
@@ -97,6 +218,31 @@
         "configuration"
       ]
     },
+    "EvidenceOrigin": {
+      "description": "Where the evidence came from. An imported summary carries Turbo's own assertions about the\nbuild; RebuildLens did not observe that build itself.",
+      "type": "string",
+      "enum": [
+        "imported-summary"
+      ]
+    },
+    "Producer": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version"
+      ]
+    },
     "Rule": {
       "description": "Explanation rule chosen for a task; each has its own title and next step.",
       "type": "string",
@@ -109,12 +255,17 @@
         "changed-metadata",
         "upstream-link",
         "changed-key",
-        "same-key-miss"
+        "same-key-miss",
+        "missing-evidence"
       ]
     },
     "Run": {
       "type": "object",
       "properties": {
+        "capture": {
+          "description": "Provenance and per-capability completeness of this build's evidence.",
+          "$ref": "#/$defs/Capture"
+        },
         "durationMs": {
           "type": [
             "number",
@@ -140,7 +291,8 @@
       "required": [
         "id",
         "tool",
-        "version"
+        "version",
+        "capture"
       ]
     },
     "Task": {
