@@ -1,7 +1,7 @@
 mod api;
+mod assets;
 mod bundle;
 mod capture;
-mod assets;
 mod model;
 mod privacy;
 mod server;
