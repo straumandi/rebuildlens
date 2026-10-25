@@ -1,0 +1,102 @@
+# Turbo explanation semantics and native regression corpus
+
+This comparison concerns the **outer Turbo task cache**. It does not observe CI
+restore/storage availability, inner Next.js caches, runtime caching or changed
+output bytes. Imported evidence never executes commands. The manifest/completeness/
+comparability parser is separate #8 work; this PR changes only explanation rules
+and their corpus. The native corpus is pinned to Turbo **2.10.13**, summary **1**.
+Other 2.x versions accepted by the older parser are not established by this corpus.
+
+## Stable vocabulary and precedence
+
+The existing Rust Rule enum/generated browser union is unchanged. The UI uses a
+positive reused treatment and an investigation treatment for other findings; amber
+is not proof of a defect or a quantified severity. No new severity field or CI
+exit convention is invented here.
+
+| Rule             | Meaning and evidentiary limit                                                                                                                                           |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| unmatched        | An exact native task ID occurs in only one capture; never guess a rename                                                                                                |
+| reused           | Native HIT wins over changed metadata; contradictory nonzero execution metadata produces a warning                                                                      |
+| failed           | A non-hit task has an actual nonzero exit; failure is separate from cache cause                                                                                         |
+| unknown          | Unrecognized outcome, missing completion status, task hash or usable input map; missing evidence is not a changed/unchanged value                                       |
+| changed-input    | Complete paired native input maps contain a different fingerprint; no file text or unique cause inferred                                                                |
+| changed-metadata | Known paired external-dependency fingerprints or task definitions differ; absent fields are not differences                                                             |
+| upstream-link    | A persistent captured non-self edge links two known different upstream hashes and this task key changed; correlation is not changed output bytes or a unique root cause |
+| changed-key      | Two known task keys differ without finer supported evidence; cause unknown                                                                                              |
+| same-key-miss    | Native MISS with two equal known task hashes; eviction, storage availability/permissions and remote entries remain unknown                                              |
+
+Status precedence is unmatched, native HIT, native failure, unavailable outcome,
+incomplete fingerprints, then the supported difference rules. Independent known
+differences remain displayed on an unknown/HIT/failed finding. A missing prior or
+current hash cannot create a changed key or upstream link. New/deleted edges are
+visible topology changes; only edges present in both captures support an upstream
+link. Cycles do not trigger recursive cause traversal or invent propagation.
+
+Ordering is deterministic: non-reused tasks first, tasks with recorded changes
+first within that group, then exact task ID lexicographically. Input array order
+never controls priority. Durations are observed milliseconds (end minus start),
+not saved wall-clock time; reversed timestamps are unavailable. Parallel task
+costs cannot be summed as a build-time saving. Each task contributes at most one
+combined warning, preserving the report's warning-count bound.
+
+## Reproduce real native evidence
+
+```sh
+pnpm install --frozen-lockfile
+cargo build --locked
+pnpm test:adapter
+node scripts/test-turbo-semantics.mjs --record
+```
+
+The normal adapter check is non-mutating: it creates and deletes only an owned
+temporary workspace and its local cache, and never rewrites committed examples.
+The explicit --record form writes the sanitized native corpus under
+[docs/evidence/turbo-semantics](evidence/turbo-semantics/native-cases.json).
+The existing three-build/six-task corpus remains, including real upstream links.
+
+The expanded fixture uses one npm-workspace package/lockfile v3 and an explicit
+small compiler script, no downloaded project dependencies. Turbo is the installed
+pinned 2.10.13 binary. Commands have time/output budgets. The harness clears inherited
+Turbo team/token variables, requests local cache only (native --force cannot be
+combined with --cache), and interrupts only its own process group. It never forces,
+deletes outputs or cleans a user's project/cache.
+
+| Controlled native case              | Oracle / expected observation                                                                                          |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Baseline / unchanged                | First MISS, unchanged HIT; engine reused                                                                               |
+| Explicit output removal             | Native HIT restores dist/index.js; output bytes checked                                                                |
+| Forced outer run                    | Same key MISS while the controlled inner compiler logs HIT; engine same-key-miss with unknown cause                    |
+| Source edit                         | Native input hash difference and changed-input                                                                         |
+| Global file edit                    | Native key difference without per-task file change; changed-key, not a fabricated global root cause                    |
+| Task output configuration edit      | Captured known task definition difference; changed-metadata                                                            |
+| Workspace lock package-version edit | For this precise fixture, key stays equal and native HIT/reused; this is not external dependency invalidation coverage |
+| cache:false / repeat                | Native MISS without forced storage/eviction inference                                                                  |
+| Compiler implementation source edit | Recorded build.mjs input fingerprint changes; not a claim every runtime/toolchain version is tracked                   |
+| Declared output not produced        | Native follow-up HIT remains reused; log-only cached task is not guessed to have produced bytes                        |
+| Failed build                        | Actual task exit7, distinct failed finding                                                                             |
+| No-script task                      | Omitted from native task records; absence is not a hit                                                                 |
+| Real SIGINT                         | Turbo may exit0 while retaining an empty task summary; rejected as incomplete evidence, not a completed comparison     |
+
+The nested-cache counterexample is this fixture's explicitly observed compiler
+cache, **not Next.js**. It proves an outer task MISS does not imply inner cache
+failure. Standalone Next.js feasibility remains the separate #13 draft. Different
+Node/compiler distributions, external dependency lock invalidation, other package
+managers and Linux x64 runs require additional native evidence; they are not
+substituted with hand-edited summaries.
+
+## Negative/property checks and residual gates
+
+Rust tests cover missing/invalid hashes and input maps, unknown/cancelled execution,
+HIT precedence, non-self persistent graph edges, changing graphs/cycles, ordering,
+redacted command/environment/definition values and invalid timestamps. Proptest
+varies arbitrary fingerprints and omitted fields; examples alone are insufficient
+for those invariants. Proptest is test-only and already used by sibling Lens repos;
+manual cases alone miss combinations, while a new general test framework is not
+needed. Cargo.lock pins the tested dependency graph.
+
+MacOS arm64 local results and check commands are recorded in the PR/plan. Linux x64,
+other native toolchain combinations and final security checks remain distinct
+required evidence. The raw native task list—not the analyzer's own report—grounds
+each claimed fixture outcome. Reports do not preserve raw commands/environment
+values; synthetic fixture output contains no project/customer secrets.

@@ -1,0 +1,706 @@
+{
+  "platform": "darwin",
+  "arch": "arm64",
+  "node": "v26.3.0",
+  "turbo": "2.10.13",
+  "packageManager": "npm workspace lock v3; fixture does not install external packages",
+  "boundary": "Owned synthetic workspace; inner cache is the fixture compiler, not Next.js. No production/user caches changed.",
+  "records": [
+    {
+      "name": "baseline",
+      "summary": {
+        "id": "3LAZNa5Qqb7UmE0ZReEm4dG5cFi",
+        "version": "1",
+        "turboVersion": "2.10.13",
+        "execution": {
+          "startTime": 1792898792620,
+          "endTime": 1792898793006
+        },
+        "globalCacheInputs": {
+          "files": {
+            "global.txt": "c72f08c3900d3b64371fe8d74f09624e277be2c6"
+          }
+        },
+        "tasks": [
+          {
+            "taskId": "@fixture/app#build",
+            "task": "build",
+            "package": "@fixture/app",
+            "hash": "08ef3b743116563e",
+            "inputs": {
+              "build.mjs": "96754da0db1cb4076af832c19d57cde85e84f5d3",
+              "package.json": "c63e0d6a01849b213a9820f648d3fa9ece6c18c8",
+              "src/index.js": "d432a7302e482deac516beef72150b2f1eb407c2"
+            },
+            "hashOfExternalDependencies": "459c029558afe716",
+            "cache": {
+              "status": "MISS"
+            },
+            "execution": {
+              "startTime": 1792898792646,
+              "endTime": 1792898793005,
+              "exitCode": 0
+            },
+            "dependencies": [],
+            "resolvedTaskDefinition": {
+              "inputs": ["build.mjs", "package.json", "src/**"],
+              "outputs": ["dist/**"],
+              "dependsOn": [],
+              "cache": true
+            }
+          }
+        ]
+      },
+      "exitCode": 0,
+      "nativeOutput": "\n   • Packages in scope: @fixture/app\n   • Running build, noop in 1 package\n   • Remote caching disabled\n\n@fixture/app:build: cache miss, executing 08ef3b743116563e\n@fixture/app:build: \n@fixture/app:build: > @fixture/app@1.0.0 build\n@fixture/app:build: > node build.mjs\n@fixture/app:build: \n@fixture/app:build: CONTROLLED INNER COMPILER CACHE MISS\n\n  Tasks:    1 successful, 1 total\n Cached:    0 cached, 1 total\n   Time:    386ms \nSummary:    <fixture>/.turbo/runs/3LAZNa5Qqb7UmE0ZReEm4dG5cFi.json\n\n• turbo 2.10.13\n WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "name": "unchanged",
+      "summary": {
+        "id": "3LAZNfwgfw4ga7H1xec7p6Qzc8C",
+        "version": "1",
+        "turboVersion": "2.10.13",
+        "execution": {
+          "startTime": 1792898793102,
+          "endTime": 1792898793112
+        },
+        "globalCacheInputs": {
+          "files": {
+            "global.txt": "c72f08c3900d3b64371fe8d74f09624e277be2c6"
+          }
+        },
+        "tasks": [
+          {
+            "taskId": "@fixture/app#build",
+            "task": "build",
+            "package": "@fixture/app",
+            "hash": "08ef3b743116563e",
+            "inputs": {
+              "build.mjs": "96754da0db1cb4076af832c19d57cde85e84f5d3",
+              "package.json": "c63e0d6a01849b213a9820f648d3fa9ece6c18c8",
+              "src/index.js": "d432a7302e482deac516beef72150b2f1eb407c2"
+            },
+            "hashOfExternalDependencies": "459c029558afe716",
+            "cache": {
+              "status": "HIT"
+            },
+            "execution": {
+              "startTime": 1792898793112,
+              "endTime": 1792898793112,
+              "exitCode": 0
+            },
+            "dependencies": [],
+            "resolvedTaskDefinition": {
+              "inputs": ["build.mjs", "package.json", "src/**"],
+              "outputs": ["dist/**"],
+              "dependsOn": [],
+              "cache": true
+            }
+          }
+        ]
+      },
+      "exitCode": 0,
+      "nativeOutput": "\n   • Packages in scope: @fixture/app\n   • Running build, noop in 1 package\n   • Remote caching disabled\n\n@fixture/app:build: cache hit, replaying logs 08ef3b743116563e\n@fixture/app:build: \n@fixture/app:build: > @fixture/app@1.0.0 build\n@fixture/app:build: > node build.mjs\n@fixture/app:build: \n@fixture/app:build: CONTROLLED INNER COMPILER CACHE MISS\n\n  Tasks:    1 successful, 1 total\n Cached:    1 cached, 1 total\n   Time:    10ms >>> FULL TURBO\nSummary:    <fixture>/.turbo/runs/3LAZNfwgfw4ga7H1xec7p6Qzc8C.json\n\n• turbo 2.10.13\n WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "name": "output-removed",
+      "summary": {
+        "id": "3LAZNfGooGA8Xx9YRZmsSigPJgi",
+        "version": "1",
+        "turboVersion": "2.10.13",
+        "execution": {
+          "startTime": 1792898793231,
+          "endTime": 1792898793245
+        },
+        "globalCacheInputs": {
+          "files": {
+            "global.txt": "c72f08c3900d3b64371fe8d74f09624e277be2c6"
+          }
+        },
+        "tasks": [
+          {
+            "taskId": "@fixture/app#build",
+            "task": "build",
+            "package": "@fixture/app",
+            "hash": "08ef3b743116563e",
+            "inputs": {
+              "build.mjs": "96754da0db1cb4076af832c19d57cde85e84f5d3",
+              "package.json": "c63e0d6a01849b213a9820f648d3fa9ece6c18c8",
+              "src/index.js": "d432a7302e482deac516beef72150b2f1eb407c2"
+            },
+            "hashOfExternalDependencies": "459c029558afe716",
+            "cache": {
+              "status": "HIT"
+            },
+            "execution": {
+              "startTime": 1792898793243,
+              "endTime": 1792898793245,
+              "exitCode": 0
+            },
+            "dependencies": [],
+            "resolvedTaskDefinition": {
+              "inputs": ["build.mjs", "package.json", "src/**"],
+              "outputs": ["dist/**"],
+              "dependsOn": [],
+              "cache": true
+            }
+          }
+        ]
+      },
+      "exitCode": 0,
+      "nativeOutput": "\n   • Packages in scope: @fixture/app\n   • Running build, noop in 1 package\n   • Remote caching disabled\n\n@fixture/app:build: cache hit, replaying logs 08ef3b743116563e\n@fixture/app:build: \n@fixture/app:build: > @fixture/app@1.0.0 build\n@fixture/app:build: > node build.mjs\n@fixture/app:build: \n@fixture/app:build: CONTROLLED INNER COMPILER CACHE MISS\n\n  Tasks:    1 successful, 1 total\n Cached:    1 cached, 1 total\n   Time:    14ms >>> FULL TURBO\nSummary:    <fixture>/.turbo/runs/3LAZNfGooGA8Xx9YRZmsSigPJgi.json\n\n• turbo 2.10.13\n WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "name": "forced-outer-miss-inner-hit",
+      "summary": {
+        "id": "3LAZNc0dWzaJu6YY2WALzUjjf2q",
+        "version": "1",
+        "turboVersion": "2.10.13",
+        "execution": {
+          "startTime": 1792898793347,
+          "endTime": 1792898793551
+        },
+        "globalCacheInputs": {
+          "files": {
+            "global.txt": "c72f08c3900d3b64371fe8d74f09624e277be2c6"
+          }
+        },
+        "tasks": [
+          {
+            "taskId": "@fixture/app#build",
+            "task": "build",
+            "package": "@fixture/app",
+            "hash": "08ef3b743116563e",
+            "inputs": {
+              "build.mjs": "96754da0db1cb4076af832c19d57cde85e84f5d3",
+              "package.json": "c63e0d6a01849b213a9820f648d3fa9ece6c18c8",
+              "src/index.js": "d432a7302e482deac516beef72150b2f1eb407c2"
+            },
+            "hashOfExternalDependencies": "459c029558afe716",
+            "cache": {
+              "status": "MISS"
+            },
+            "execution": {
+              "startTime": 1792898793356,
+              "endTime": 1792898793551,
+              "exitCode": 0
+            },
+            "dependencies": [],
+            "resolvedTaskDefinition": {
+              "inputs": ["build.mjs", "package.json", "src/**"],
+              "outputs": ["dist/**"],
+              "dependsOn": [],
+              "cache": true
+            }
+          }
+        ]
+      },
+      "exitCode": 0,
+      "nativeOutput": "\n   • Packages in scope: @fixture/app\n   • Running build, noop in 1 package\n   • Remote caching disabled\n\n@fixture/app:build: cache bypass, force executing 08ef3b743116563e\n@fixture/app:build: \n@fixture/app:build: > @fixture/app@1.0.0 build\n@fixture/app:build: > node build.mjs\n@fixture/app:build: \n@fixture/app:build: CONTROLLED INNER COMPILER CACHE HIT\n\n  Tasks:    1 successful, 1 total\n Cached:    0 cached, 1 total\n   Time:    204ms \nSummary:    <fixture>/.turbo/runs/3LAZNc0dWzaJu6YY2WALzUjjf2q.json\n\n• turbo 2.10.13\n WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "name": "source-change",
+      "summary": {
+        "id": "3LAZNe2joM8N28orQyfiBJ02K4v",
+        "version": "1",
+        "turboVersion": "2.10.13",
+        "execution": {
+          "startTime": 1792898793651,
+          "endTime": 1792898793850
+        },
+        "globalCacheInputs": {
+          "files": {
+            "global.txt": "c72f08c3900d3b64371fe8d74f09624e277be2c6"
+          }
+        },
+        "tasks": [
+          {
+            "taskId": "@fixture/app#build",
+            "task": "build",
+            "package": "@fixture/app",
+            "hash": "6195046d7f700b4f",
+            "inputs": {
+              "build.mjs": "96754da0db1cb4076af832c19d57cde85e84f5d3",
+              "package.json": "c63e0d6a01849b213a9820f648d3fa9ece6c18c8",
+              "src/index.js": "06cf73325eb89ac67a545d489ed1f6a02666f840"
+            },
+            "hashOfExternalDependencies": "459c029558afe716",
+            "cache": {
+              "status": "MISS"
+            },
+            "execution": {
+              "startTime": 1792898793660,
+              "endTime": 1792898793850,
+              "exitCode": 0
+            },
+            "dependencies": [],
+            "resolvedTaskDefinition": {
+              "inputs": ["build.mjs", "package.json", "src/**"],
+              "outputs": ["dist/**"],
+              "dependsOn": [],
+              "cache": true
+            }
+          }
+        ]
+      },
+      "exitCode": 0,
+      "nativeOutput": "\n   • Packages in scope: @fixture/app\n   • Running build, noop in 1 package\n   • Remote caching disabled\n\n@fixture/app:build: cache miss, executing 6195046d7f700b4f\n@fixture/app:build: \n@fixture/app:build: > @fixture/app@1.0.0 build\n@fixture/app:build: > node build.mjs\n@fixture/app:build: \n@fixture/app:build: CONTROLLED INNER COMPILER CACHE MISS\n\n  Tasks:    1 successful, 1 total\n Cached:    0 cached, 1 total\n   Time:    199ms \nSummary:    <fixture>/.turbo/runs/3LAZNe2joM8N28orQyfiBJ02K4v.json\n\n• turbo 2.10.13\n WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "name": "global-change",
+      "summary": {
+        "id": "3LAZNkItYgEIqhbx7nnaHkmRyRj",
+        "version": "1",
+        "turboVersion": "2.10.13",
+        "execution": {
+          "startTime": 1792898793948,
+          "endTime": 1792898794158
+        },
+        "globalCacheInputs": {
+          "files": {
+            "global.txt": "21fb1eca31e64cd3914025058b21992ab76edcf9"
+          }
+        },
+        "tasks": [
+          {
+            "taskId": "@fixture/app#build",
+            "task": "build",
+            "package": "@fixture/app",
+            "hash": "b7fa8a6bcadde773",
+            "inputs": {
+              "build.mjs": "96754da0db1cb4076af832c19d57cde85e84f5d3",
+              "package.json": "c63e0d6a01849b213a9820f648d3fa9ece6c18c8",
+              "src/index.js": "06cf73325eb89ac67a545d489ed1f6a02666f840"
+            },
+            "hashOfExternalDependencies": "459c029558afe716",
+            "cache": {
+              "status": "MISS"
+            },
+            "execution": {
+              "startTime": 1792898793959,
+              "endTime": 1792898794158,
+              "exitCode": 0
+            },
+            "dependencies": [],
+            "resolvedTaskDefinition": {
+              "inputs": ["build.mjs", "package.json", "src/**"],
+              "outputs": ["dist/**"],
+              "dependsOn": [],
+              "cache": true
+            }
+          }
+        ]
+      },
+      "exitCode": 0,
+      "nativeOutput": "\n   • Packages in scope: @fixture/app\n   • Running build, noop in 1 package\n   • Remote caching disabled\n\n@fixture/app:build: cache miss, executing b7fa8a6bcadde773\n@fixture/app:build: \n@fixture/app:build: > @fixture/app@1.0.0 build\n@fixture/app:build: > node build.mjs\n@fixture/app:build: \n@fixture/app:build: CONTROLLED INNER COMPILER CACHE HIT\n\n  Tasks:    1 successful, 1 total\n Cached:    0 cached, 1 total\n   Time:    210ms \nSummary:    <fixture>/.turbo/runs/3LAZNkItYgEIqhbx7nnaHkmRyRj.json\n\n• turbo 2.10.13\n WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "name": "task-config-change",
+      "summary": {
+        "id": "3LAZNjnhZ4MexPDejwcCUqczMkV",
+        "version": "1",
+        "turboVersion": "2.10.13",
+        "execution": {
+          "startTime": 1792898794261,
+          "endTime": 1792898794464
+        },
+        "globalCacheInputs": {
+          "files": {
+            "global.txt": "21fb1eca31e64cd3914025058b21992ab76edcf9"
+          }
+        },
+        "tasks": [
+          {
+            "taskId": "@fixture/app#build",
+            "task": "build",
+            "package": "@fixture/app",
+            "hash": "01578b4a11c450c6",
+            "inputs": {
+              "build.mjs": "96754da0db1cb4076af832c19d57cde85e84f5d3",
+              "package.json": "c63e0d6a01849b213a9820f648d3fa9ece6c18c8",
+              "src/index.js": "06cf73325eb89ac67a545d489ed1f6a02666f840"
+            },
+            "hashOfExternalDependencies": "459c029558afe716",
+            "cache": {
+              "status": "MISS"
+            },
+            "execution": {
+              "startTime": 1792898794271,
+              "endTime": 1792898794464,
+              "exitCode": 0
+            },
+            "dependencies": [],
+            "resolvedTaskDefinition": {
+              "inputs": ["build.mjs", "package.json", "src/**"],
+              "outputs": ["dist/index.js"],
+              "dependsOn": [],
+              "cache": true
+            }
+          }
+        ]
+      },
+      "exitCode": 0,
+      "nativeOutput": "\n   • Packages in scope: @fixture/app\n   • Running build, noop in 1 package\n   • Remote caching disabled\n\n@fixture/app:build: cache miss, executing 01578b4a11c450c6\n@fixture/app:build: \n@fixture/app:build: > @fixture/app@1.0.0 build\n@fixture/app:build: > node build.mjs\n@fixture/app:build: \n@fixture/app:build: CONTROLLED INNER COMPILER CACHE HIT\n\n  Tasks:    1 successful, 1 total\n Cached:    0 cached, 1 total\n   Time:    203ms \nSummary:    <fixture>/.turbo/runs/3LAZNjnhZ4MexPDejwcCUqczMkV.json\n\n• turbo 2.10.13\n WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "name": "lockfile-change",
+      "summary": {
+        "id": "3LAZNlT7hUVRKPszKhyt2bs1wy8",
+        "version": "1",
+        "turboVersion": "2.10.13",
+        "execution": {
+          "startTime": 1792898794562,
+          "endTime": 1792898794572
+        },
+        "globalCacheInputs": {
+          "files": {
+            "global.txt": "21fb1eca31e64cd3914025058b21992ab76edcf9"
+          }
+        },
+        "tasks": [
+          {
+            "taskId": "@fixture/app#build",
+            "task": "build",
+            "package": "@fixture/app",
+            "hash": "01578b4a11c450c6",
+            "inputs": {
+              "build.mjs": "96754da0db1cb4076af832c19d57cde85e84f5d3",
+              "package.json": "c63e0d6a01849b213a9820f648d3fa9ece6c18c8",
+              "src/index.js": "06cf73325eb89ac67a545d489ed1f6a02666f840"
+            },
+            "hashOfExternalDependencies": "459c029558afe716",
+            "cache": {
+              "status": "HIT"
+            },
+            "execution": {
+              "startTime": 1792898794571,
+              "endTime": 1792898794572,
+              "exitCode": 0
+            },
+            "dependencies": [],
+            "resolvedTaskDefinition": {
+              "inputs": ["build.mjs", "package.json", "src/**"],
+              "outputs": ["dist/index.js"],
+              "dependsOn": [],
+              "cache": true
+            }
+          }
+        ]
+      },
+      "exitCode": 0,
+      "nativeOutput": "\n   • Packages in scope: @fixture/app\n   • Running build, noop in 1 package\n   • Remote caching disabled\n\n@fixture/app:build: cache hit, replaying logs 01578b4a11c450c6\n@fixture/app:build: \n@fixture/app:build: > @fixture/app@1.0.0 build\n@fixture/app:build: > node build.mjs\n@fixture/app:build: \n@fixture/app:build: CONTROLLED INNER COMPILER CACHE HIT\n\n  Tasks:    1 successful, 1 total\n Cached:    1 cached, 1 total\n   Time:    10ms >>> FULL TURBO\nSummary:    <fixture>/.turbo/runs/3LAZNlT7hUVRKPszKhyt2bs1wy8.json\n\n• turbo 2.10.13\n WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "name": "non-cacheable",
+      "summary": {
+        "id": "3LAZNleivlJuOOB6YeTmkgpaKBH",
+        "version": "1",
+        "turboVersion": "2.10.13",
+        "execution": {
+          "startTime": 1792898794669,
+          "endTime": 1792898794869
+        },
+        "globalCacheInputs": {
+          "files": {
+            "global.txt": "21fb1eca31e64cd3914025058b21992ab76edcf9"
+          }
+        },
+        "tasks": [
+          {
+            "taskId": "@fixture/app#build",
+            "task": "build",
+            "package": "@fixture/app",
+            "hash": "01578b4a11c450c6",
+            "inputs": {
+              "build.mjs": "96754da0db1cb4076af832c19d57cde85e84f5d3",
+              "package.json": "c63e0d6a01849b213a9820f648d3fa9ece6c18c8",
+              "src/index.js": "06cf73325eb89ac67a545d489ed1f6a02666f840"
+            },
+            "hashOfExternalDependencies": "459c029558afe716",
+            "cache": {
+              "status": "MISS"
+            },
+            "execution": {
+              "startTime": 1792898794678,
+              "endTime": 1792898794869,
+              "exitCode": 0
+            },
+            "dependencies": [],
+            "resolvedTaskDefinition": {
+              "inputs": ["build.mjs", "package.json", "src/**"],
+              "outputs": ["dist/index.js"],
+              "dependsOn": [],
+              "cache": false
+            }
+          }
+        ]
+      },
+      "exitCode": 0,
+      "nativeOutput": "\n   • Packages in scope: @fixture/app\n   • Running build, noop in 1 package\n   • Remote caching disabled\n\n@fixture/app:build: cache bypass, force executing 01578b4a11c450c6\n@fixture/app:build: \n@fixture/app:build: > @fixture/app@1.0.0 build\n@fixture/app:build: > node build.mjs\n@fixture/app:build: \n@fixture/app:build: CONTROLLED INNER COMPILER CACHE HIT\n\n  Tasks:    1 successful, 1 total\n Cached:    0 cached, 1 total\n   Time:    200ms \nSummary:    <fixture>/.turbo/runs/3LAZNleivlJuOOB6YeTmkgpaKBH.json\n\n• turbo 2.10.13\n WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "name": "non-cacheable-again",
+      "summary": {
+        "id": "3LAZNs8ogkjSi0JuEqAx1d8aHjf",
+        "version": "1",
+        "turboVersion": "2.10.13",
+        "execution": {
+          "startTime": 1792898794963,
+          "endTime": 1792898795165
+        },
+        "globalCacheInputs": {
+          "files": {
+            "global.txt": "21fb1eca31e64cd3914025058b21992ab76edcf9"
+          }
+        },
+        "tasks": [
+          {
+            "taskId": "@fixture/app#build",
+            "task": "build",
+            "package": "@fixture/app",
+            "hash": "01578b4a11c450c6",
+            "inputs": {
+              "build.mjs": "96754da0db1cb4076af832c19d57cde85e84f5d3",
+              "package.json": "c63e0d6a01849b213a9820f648d3fa9ece6c18c8",
+              "src/index.js": "06cf73325eb89ac67a545d489ed1f6a02666f840"
+            },
+            "hashOfExternalDependencies": "459c029558afe716",
+            "cache": {
+              "status": "MISS"
+            },
+            "execution": {
+              "startTime": 1792898794973,
+              "endTime": 1792898795165,
+              "exitCode": 0
+            },
+            "dependencies": [],
+            "resolvedTaskDefinition": {
+              "inputs": ["build.mjs", "package.json", "src/**"],
+              "outputs": ["dist/index.js"],
+              "dependsOn": [],
+              "cache": false
+            }
+          }
+        ]
+      },
+      "exitCode": 0,
+      "nativeOutput": "\n   • Packages in scope: @fixture/app\n   • Running build, noop in 1 package\n   • Remote caching disabled\n\n@fixture/app:build: cache bypass, force executing 01578b4a11c450c6\n@fixture/app:build: \n@fixture/app:build: > @fixture/app@1.0.0 build\n@fixture/app:build: > node build.mjs\n@fixture/app:build: \n@fixture/app:build: CONTROLLED INNER COMPILER CACHE HIT\n\n  Tasks:    1 successful, 1 total\n Cached:    0 cached, 1 total\n   Time:    202ms \nSummary:    <fixture>/.turbo/runs/3LAZNs8ogkjSi0JuEqAx1d8aHjf.json\n\n• turbo 2.10.13\n WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "name": "compiler-implementation-change",
+      "summary": {
+        "id": "3LAZNt0ILQBqHgYTN56WJIU9akg",
+        "version": "1",
+        "turboVersion": "2.10.13",
+        "execution": {
+          "startTime": 1792898795262,
+          "endTime": 1792898795462
+        },
+        "globalCacheInputs": {
+          "files": {
+            "global.txt": "21fb1eca31e64cd3914025058b21992ab76edcf9"
+          }
+        },
+        "tasks": [
+          {
+            "taskId": "@fixture/app#build",
+            "task": "build",
+            "package": "@fixture/app",
+            "hash": "ccdf0c0eb38a755f",
+            "inputs": {
+              "build.mjs": "7cd49775d3e07f0f687173d4076f17400f3cba74",
+              "package.json": "c63e0d6a01849b213a9820f648d3fa9ece6c18c8",
+              "src/index.js": "06cf73325eb89ac67a545d489ed1f6a02666f840"
+            },
+            "hashOfExternalDependencies": "459c029558afe716",
+            "cache": {
+              "status": "MISS"
+            },
+            "execution": {
+              "startTime": 1792898795272,
+              "endTime": 1792898795462,
+              "exitCode": 0
+            },
+            "dependencies": [],
+            "resolvedTaskDefinition": {
+              "inputs": ["build.mjs", "package.json", "src/**"],
+              "outputs": ["dist/index.js"],
+              "dependsOn": [],
+              "cache": false
+            }
+          }
+        ]
+      },
+      "exitCode": 0,
+      "nativeOutput": "\n   • Packages in scope: @fixture/app\n   • Running build, noop in 1 package\n   • Remote caching disabled\n\n@fixture/app:build: cache bypass, force executing ccdf0c0eb38a755f\n@fixture/app:build: \n@fixture/app:build: > @fixture/app@1.0.0 build\n@fixture/app:build: > node build.mjs\n@fixture/app:build: \n@fixture/app:build: CONTROLLED INNER COMPILER CACHE HIT\n\n  Tasks:    1 successful, 1 total\n Cached:    0 cached, 1 total\n   Time:    200ms \nSummary:    <fixture>/.turbo/runs/3LAZNt0ILQBqHgYTN56WJIU9akg.json\n\n• turbo 2.10.13\n WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "name": "declared-output-not-produced",
+      "summary": {
+        "id": "3LAZNqgmR69uf75kqT4WiGvOQuf",
+        "version": "1",
+        "turboVersion": "2.10.13",
+        "execution": {
+          "startTime": 1792898795561,
+          "endTime": 1792898795761
+        },
+        "globalCacheInputs": {
+          "files": {
+            "global.txt": "21fb1eca31e64cd3914025058b21992ab76edcf9"
+          }
+        },
+        "tasks": [
+          {
+            "taskId": "@fixture/app#build",
+            "task": "build",
+            "package": "@fixture/app",
+            "hash": "c2e6b49e0239f655",
+            "inputs": {
+              "build.mjs": "7cd49775d3e07f0f687173d4076f17400f3cba74",
+              "package.json": "c63e0d6a01849b213a9820f648d3fa9ece6c18c8",
+              "src/index.js": "06cf73325eb89ac67a545d489ed1f6a02666f840"
+            },
+            "hashOfExternalDependencies": "459c029558afe716",
+            "cache": {
+              "status": "MISS"
+            },
+            "execution": {
+              "startTime": 1792898795571,
+              "endTime": 1792898795761,
+              "exitCode": 0
+            },
+            "dependencies": [],
+            "resolvedTaskDefinition": {
+              "inputs": ["build.mjs", "package.json", "src/**"],
+              "outputs": ["not-produced/**"],
+              "dependsOn": [],
+              "cache": true
+            }
+          }
+        ]
+      },
+      "exitCode": 0,
+      "nativeOutput": "\n   • Packages in scope: @fixture/app\n   • Running build, noop in 1 package\n   • Remote caching disabled\n\n@fixture/app:build: cache miss, executing c2e6b49e0239f655\n@fixture/app:build: \n@fixture/app:build: > @fixture/app@1.0.0 build\n@fixture/app:build: > node build.mjs\n@fixture/app:build: \n@fixture/app:build: CONTROLLED INNER COMPILER CACHE HIT\n\n  Tasks:    1 successful, 1 total\n Cached:    0 cached, 1 total\n   Time:    200ms \nSummary:    <fixture>/.turbo/runs/3LAZNqgmR69uf75kqT4WiGvOQuf.json\n\n• turbo 2.10.13\n WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n WARNING  no output files found for task @fixture/app#build. Please check your `outputs` key in `turbo.json`\n"
+    },
+    {
+      "name": "declared-output-not-produced-again",
+      "summary": {
+        "id": "3LAZNpDD9hAy5VTp5aPHsu4KLXv",
+        "version": "1",
+        "turboVersion": "2.10.13",
+        "execution": {
+          "startTime": 1792898795856,
+          "endTime": 1792898795866
+        },
+        "globalCacheInputs": {
+          "files": {
+            "global.txt": "21fb1eca31e64cd3914025058b21992ab76edcf9"
+          }
+        },
+        "tasks": [
+          {
+            "taskId": "@fixture/app#build",
+            "task": "build",
+            "package": "@fixture/app",
+            "hash": "c2e6b49e0239f655",
+            "inputs": {
+              "build.mjs": "7cd49775d3e07f0f687173d4076f17400f3cba74",
+              "package.json": "c63e0d6a01849b213a9820f648d3fa9ece6c18c8",
+              "src/index.js": "06cf73325eb89ac67a545d489ed1f6a02666f840"
+            },
+            "hashOfExternalDependencies": "459c029558afe716",
+            "cache": {
+              "status": "HIT"
+            },
+            "execution": {
+              "startTime": 1792898795866,
+              "endTime": 1792898795866,
+              "exitCode": 0
+            },
+            "dependencies": [],
+            "resolvedTaskDefinition": {
+              "inputs": ["build.mjs", "package.json", "src/**"],
+              "outputs": ["not-produced/**"],
+              "dependsOn": [],
+              "cache": true
+            }
+          }
+        ]
+      },
+      "exitCode": 0,
+      "nativeOutput": "\n   • Packages in scope: @fixture/app\n   • Running build, noop in 1 package\n   • Remote caching disabled\n\n@fixture/app:build: cache hit, replaying logs c2e6b49e0239f655\n@fixture/app:build: \n@fixture/app:build: > @fixture/app@1.0.0 build\n@fixture/app:build: > node build.mjs\n@fixture/app:build: \n@fixture/app:build: CONTROLLED INNER COMPILER CACHE HIT\n\n  Tasks:    1 successful, 1 total\n Cached:    1 cached, 1 total\n   Time:    10ms >>> FULL TURBO\nSummary:    <fixture>/.turbo/runs/3LAZNpDD9hAy5VTp5aPHsu4KLXv.json\n\n• turbo 2.10.13\n WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "name": "failed-build",
+      "summary": {
+        "id": "3LAZNxmYRtTo48UjJczh1AG46Zk",
+        "version": "1",
+        "turboVersion": "2.10.13",
+        "execution": {
+          "startTime": 1792898795966,
+          "endTime": 1792898796165
+        },
+        "globalCacheInputs": {
+          "files": {
+            "global.txt": "21fb1eca31e64cd3914025058b21992ab76edcf9"
+          }
+        },
+        "tasks": [
+          {
+            "taskId": "@fixture/app#build",
+            "task": "build",
+            "package": "@fixture/app",
+            "hash": "c2e6b49e0239f655",
+            "inputs": {
+              "build.mjs": "7cd49775d3e07f0f687173d4076f17400f3cba74",
+              "package.json": "c63e0d6a01849b213a9820f648d3fa9ece6c18c8",
+              "src/index.js": "06cf73325eb89ac67a545d489ed1f6a02666f840"
+            },
+            "hashOfExternalDependencies": "459c029558afe716",
+            "cache": {
+              "status": "MISS"
+            },
+            "execution": {
+              "startTime": 1792898795976,
+              "endTime": 1792898796165,
+              "exitCode": 7
+            },
+            "dependencies": [],
+            "resolvedTaskDefinition": {
+              "inputs": ["build.mjs", "package.json", "src/**"],
+              "outputs": ["not-produced/**"],
+              "dependsOn": [],
+              "cache": false
+            }
+          }
+        ]
+      },
+      "exitCode": 7,
+      "nativeOutput": "\n   • Packages in scope: @fixture/app\n   • Running build, noop in 1 package\n   • Remote caching disabled\n\n@fixture/app:build: cache bypass, force executing c2e6b49e0239f655\n@fixture/app:build: \n@fixture/app:build: > @fixture/app@1.0.0 build\n@fixture/app:build: > node build.mjs\n@fixture/app:build: \n@fixture/app:build: npm error Lifecycle script `build` failed with error:\n@fixture/app:build: npm error code 7\n@fixture/app:build: npm error path <fixture>/packages/app\n@fixture/app:build: npm error workspace @fixture/app@1.0.0\n@fixture/app:build: npm error location <fixture>/packages/app\n@fixture/app:build: npm error command failed\n@fixture/app:build: npm error command sh -c node build.mjs\n\n  Tasks:    0 successful, 1 total\n Cached:    0 cached, 1 total\n   Time:    199ms \nSummary:    <fixture>/.turbo/runs/3LAZNxmYRtTo48UjJczh1AG46Zk.json\n Failed:    @fixture/app#build\n\n• turbo 2.10.13\n WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n@fixture/app#build:  ERROR  command (<fixture>/packages/app) /opt/homebrew/bin/npm run build exited (7)\n ERROR  run failed: command  exited (7)\n"
+    }
+  ],
+  "cancellation": {
+    "name": "cancelled-build",
+    "exitCode": 0,
+    "signal": null,
+    "signalled": true,
+    "nativeOutput": "• turbo 2.10.13\n WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n\n   • Packages in scope: @fixture/app\n   • Running build in 1 package\n   • Remote caching disabled\n\n@fixture/app:build: cache bypass, force executing c2e6b49e0239f655\n@fixture/app:build: \n@fixture/app:build: > @fixture/app@1.0.0 build\n@fixture/app:build: > node build.mjs\n@fixture/app:build: \n@fixture/app:build: CONTROLLED WAITING\nShutting down Turborepo tasks...\n\n  Tasks:    0 successful, 1 total\n Cached:    0 cached, 1 total\n   Time:    296ms \nSummary:    <fixture>/.turbo/runs/3LAZO1xL7OlleUHyZqIA4YzaY7l.json\n\n",
+    "summaryAvailability": "native partial summary retained separately",
+    "summary": {
+      "id": "3LAZO1xL7OlleUHyZqIA4YzaY7l",
+      "version": "1",
+      "turboVersion": "2.10.13",
+      "execution": {
+        "startTime": 1792898796265,
+        "endTime": 1792898796561
+      },
+      "globalCacheInputs": {
+        "files": {
+          "global.txt": "21fb1eca31e64cd3914025058b21992ab76edcf9"
+        }
+      },
+      "tasks": []
+    },
+    "comparison": "Rejected as empty/incomplete evidence (exit 2); native run exit alone is not completion evidence"
+  }
+}

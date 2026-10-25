@@ -23,7 +23,7 @@
     "check": "node tools/check.mjs",
     "check:ui": "pnpm test:e2e",
     "check:security": "node tools/check-security.mjs",
-    "test:adapter": "node scripts/record-demo.mjs --check"
+    "test:adapter": "node scripts/record-demo.mjs --check && node scripts/test-turbo-semantics.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "1.3.1",
