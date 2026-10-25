@@ -27,6 +27,10 @@ const product = {
   docs: [
     ['LICENSE', 'LICENSE'],
     ['README.md', 'README.md'],
+    ['CONTRIBUTING.md', 'CONTRIBUTING.md'],
+    ['AGENTS.md', 'AGENTS.md'],
+    ['docs', 'docs'],
+    ['assets', 'assets'],
     ['docs/THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.md'],
   ],
 };
