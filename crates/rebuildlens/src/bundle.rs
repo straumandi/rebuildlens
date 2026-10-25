@@ -7,7 +7,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
-    fs::{self, File, OpenOptions},
+    fs::{self, OpenOptions},
     io::{Read, Write},
     path::Path,
 };
@@ -31,10 +31,18 @@ pub struct Manifest {
 
 fn read_limited(path: &Path, max: u64, what: &str) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
-    File::open(path)
-        .with_context(|| format!("{what} {} could not be opened", path.display()))?
-        .take(max + 1)
-        .read_to_end(&mut bytes)?;
+    let mut options = OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    let file = options
+        .open(path)
+        .with_context(|| format!("{what} {} could not be opened", path.display()))?;
+    ensure!(file.metadata()?.is_file(), "{what} must be a regular file");
+    file.take(max + 1).read_to_end(&mut bytes)?;
     ensure!(
         bytes.len() as u64 <= max,
         "{what} {} exceeds {} KiB",
@@ -104,6 +112,11 @@ pub fn open(dir: &Path) -> Result<(Manifest, Value)> {
         bytes.len(),
         manifest.native_bytes
     );
+    ensure!(
+        manifest.capture.producer.name.encode_utf16().count() <= 64
+            && manifest.capture.producer.version.encode_utf16().count() <= 64,
+        "Capture producer metadata exceeds64 characters"
+    );
     let value: Value = serde_json::from_slice(&bytes)?;
     let described = capture::describe(&value)?;
     // Producer version may differ between the writer and this reader; the evidence may not.
@@ -136,6 +149,26 @@ mod tests {
         )
         .unwrap();
         path
+    }
+    #[cfg(unix)]
+    #[test]
+    fn bundle_native_symlinks_and_fifos_are_refused_without_blocking() {
+        use std::{
+            ffi::CString,
+            os::unix::{ffi::OsStrExt, fs::symlink},
+        };
+        let dir = folder();
+        let source = summary(&dir);
+        let out = dir.join("capture");
+        create(&source, &out).unwrap();
+        fs::remove_file(out.join(NATIVE)).unwrap();
+        symlink(&source, out.join(NATIVE)).unwrap();
+        assert!(open(&out).is_err());
+        fs::remove_file(out.join(NATIVE)).unwrap();
+        let fifo = CString::new(out.join(NATIVE).as_os_str().as_bytes()).unwrap();
+        assert_eq!(unsafe { libc::mkfifo(fifo.as_ptr(), 0o600) }, 0);
+        assert!(open(&out).unwrap_err().to_string().contains("regular file"));
+        fs::remove_dir_all(dir).unwrap();
     }
     #[test]
     fn a_bundle_keeps_native_evidence_and_reopens() {
@@ -182,8 +215,8 @@ mod tests {
         assert_eq!(edited.len(), original.len());
         fs::write(out.join(NATIVE), edited).unwrap();
         assert!(
-            open(&out).is_ok(),
-            "status edits keep the described capabilities"
+            open(&out).is_err(),
+            "unrecognized cache status no longer counts as a complete capability"
         );
         let removed = String::from_utf8(original)
             .unwrap()

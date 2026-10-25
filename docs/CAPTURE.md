@@ -25,9 +25,9 @@ Command text, environment values and host paths are not copied into the manifest
 
 ## Missing evidence stays unknown
 
-- A task whose hash is absent from either build gets `missing-evidence`. It is never a "same key" or "changed key" finding.
-- A changed key without file fingerprints in both builds is `missing-evidence`, not an upstream or file attribution.
-- An upstream link requires recorded hashes on both sides of the dependency.
+- A task whose hash is absent, empty or invalid in either build gets `missing-evidence`. It is never a "same key" or "changed key" finding.
+- Missing or invalid file fingerprint maps in either build remain `missing-evidence`, including an equal known task key; redacted null fingerprints cannot establish changed files.
+- An upstream link requires nonempty recorded hashes on both sides of the dependency.
 - External dependency fingerprints and task definitions are compared only when both builds recorded them.
 - Each incomplete capability adds a report warning naming the build and the capability.
 
@@ -35,4 +35,4 @@ Command text, environment values and host paths are not copied into the manifest
 
 `rebuildlens capture <summary> --output <new-dir>` validates the summary, creates the directory (never an existing one), and copies the summary byte for byte to `turbo-summary.json`. It then writes `manifest.json` through a temporary file and a rename. The rename is the commit point, so an interrupted capture has no manifest, and `compare` refuses it as incomplete.
 
-On reading, the manifest must be version 1, the summary's byte length must match `nativeBytes`, and the re-described summary must equal the stored capture. That catches truncated or replaced summaries and edits that change capabilities. It is not a cryptographic seal: an edit that keeps the length and the capabilities (for example a changed cache status) is not detected.
+On reading, manifest and native evidence must be regular files; Unix readers use no-follow/nonblocking opens to reject symlinks and devices/FIFOs without blocking. The manifest must be version 1, the summary's byte length must match `nativeBytes`, and the re-described summary must equal the stored capture. That catches truncated or replaced summaries and edits that change capabilities. It is not a cryptographic seal: an edit that keeps the length and the capabilities (for example a changed cache status) is not detected.
