@@ -1,0 +1,141 @@
+{
+  "recordedAt": "2026-10-25T02:53:07.968Z",
+  "platform": "darwin",
+  "arch": "arm64",
+  "node": "v22.21.0",
+  "npm": "10.9.4",
+  "next": "16.4.3",
+  "webpackVersion": "5.98.0",
+  "bundler": "Next.js bundled Webpack (--webpack)",
+  "command": "npm run build",
+  "telemetry": "disabled",
+  "capture": "coarse evidence only; unsupported for cache-cause comparison",
+  "cases": [
+    {
+      "name": "baseline-cache-absent",
+      "sourceSha256": "fe8cc76d6dae6bdfdc943376612f97e08657e6ecacd95a2ce7817bdc5810da0d",
+      "configSha256": "4ba245214503c2e489751e6185ba40ef7f049f0822dd59a1e4aa7c9e2549c7ef",
+      "lockSha256": "0c6fc0ad6887f04e876c704c68b01088e6ec3986e80509cf22f0446eb27217b1",
+      "cacheBefore": {
+        "present": false,
+        "files": 0,
+        "bytes": 0
+      },
+      "cacheAfter": {
+        "present": true,
+        "files": 8,
+        "bytes": 65445761
+      },
+      "exitCode": 0,
+      "elapsedMs": 7500,
+      "restoration": "No CI restoration observed",
+      "compilerReuse": "unknown",
+      "outerTaskCache": "not present (no task runner)"
+    },
+    {
+      "name": "unchanged",
+      "sourceSha256": "fe8cc76d6dae6bdfdc943376612f97e08657e6ecacd95a2ce7817bdc5810da0d",
+      "configSha256": "4ba245214503c2e489751e6185ba40ef7f049f0822dd59a1e4aa7c9e2549c7ef",
+      "lockSha256": "0c6fc0ad6887f04e876c704c68b01088e6ec3986e80509cf22f0446eb27217b1",
+      "cacheBefore": {
+        "present": true,
+        "files": 8,
+        "bytes": 65445761
+      },
+      "cacheAfter": {
+        "present": true,
+        "files": 11,
+        "bytes": 68650816
+      },
+      "exitCode": 0,
+      "elapsedMs": 5825,
+      "restoration": "No CI restoration observed",
+      "compilerReuse": "unknown",
+      "outerTaskCache": "not present (no task runner)"
+    },
+    {
+      "name": "source-change",
+      "sourceSha256": "c2a1c2a84420b4067d78bc7182e47f94cca1c401bf515bcdf0e1bc147a9d20c0",
+      "configSha256": "4ba245214503c2e489751e6185ba40ef7f049f0822dd59a1e4aa7c9e2549c7ef",
+      "lockSha256": "0c6fc0ad6887f04e876c704c68b01088e6ec3986e80509cf22f0446eb27217b1",
+      "cacheBefore": {
+        "present": true,
+        "files": 11,
+        "bytes": 68650816
+      },
+      "cacheAfter": {
+        "present": true,
+        "files": 14,
+        "bytes": 74293803
+      },
+      "exitCode": 0,
+      "elapsedMs": 5935,
+      "restoration": "No CI restoration observed",
+      "compilerReuse": "unknown",
+      "outerTaskCache": "not present (no task runner)"
+    },
+    {
+      "name": "config-change",
+      "sourceSha256": "c2a1c2a84420b4067d78bc7182e47f94cca1c401bf515bcdf0e1bc147a9d20c0",
+      "configSha256": "13ef3af4ff94c69c9b43978f80138df5c08d42e8ad7496ee51a123e1677feccf",
+      "lockSha256": "0c6fc0ad6887f04e876c704c68b01088e6ec3986e80509cf22f0446eb27217b1",
+      "cacheBefore": {
+        "present": true,
+        "files": 14,
+        "bytes": 74293803
+      },
+      "cacheAfter": {
+        "present": true,
+        "files": 15,
+        "bytes": 74295569
+      },
+      "exitCode": 0,
+      "elapsedMs": 5782,
+      "restoration": "No CI restoration observed",
+      "compilerReuse": "unknown",
+      "outerTaskCache": "not present (no task runner)"
+    },
+    {
+      "name": "cache-absent",
+      "sourceSha256": "c2a1c2a84420b4067d78bc7182e47f94cca1c401bf515bcdf0e1bc147a9d20c0",
+      "configSha256": "13ef3af4ff94c69c9b43978f80138df5c08d42e8ad7496ee51a123e1677feccf",
+      "lockSha256": "0c6fc0ad6887f04e876c704c68b01088e6ec3986e80509cf22f0446eb27217b1",
+      "cacheBefore": {
+        "present": false,
+        "files": 0,
+        "bytes": 0
+      },
+      "cacheAfter": {
+        "present": true,
+        "files": 8,
+        "bytes": 65446146
+      },
+      "exitCode": 0,
+      "elapsedMs": 6494,
+      "restoration": "No CI restoration observed",
+      "compilerReuse": "unknown",
+      "outerTaskCache": "not present (no task runner)"
+    },
+    {
+      "name": "cache-restored",
+      "sourceSha256": "c2a1c2a84420b4067d78bc7182e47f94cca1c401bf515bcdf0e1bc147a9d20c0",
+      "configSha256": "13ef3af4ff94c69c9b43978f80138df5c08d42e8ad7496ee51a123e1677feccf",
+      "lockSha256": "0c6fc0ad6887f04e876c704c68b01088e6ec3986e80509cf22f0446eb27217b1",
+      "cacheBefore": {
+        "present": true,
+        "files": 15,
+        "bytes": 74295569
+      },
+      "cacheAfter": {
+        "present": true,
+        "files": 16,
+        "bytes": 74297335
+      },
+      "exitCode": 0,
+      "elapsedMs": 5484,
+      "restoration": "Harness copied its own saved cache; not a CI provider observation",
+      "compilerReuse": "unknown",
+      "outerTaskCache": "not present (no task runner)"
+    }
+  ]
+}

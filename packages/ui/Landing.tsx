@@ -271,7 +271,7 @@ export function Landing({ children }: { children: ReactNode }) {
             {[
               [
                 'Does it support my Next.js or React project?',
-                'The initial adapter compares Turbo task-cache evidence. React, Next.js, and Node projects using Turbo can participate. Standalone Next.js internals, runtime caches, Nx, and Gradle are future adapters.',
+                'The initial adapter compares Turbo task-cache evidence. React, Next.js, and Node projects using Turbo can participate. Standalone Next.js has coarse build evidence only: no compiler cache hit/miss causes and no standalone adapter. Its feasibility report awaits owner review. Runtime caches, Nx, and Gradle remain future work.',
               ],
               [
                 'Does every miss mean wasted work?',

@@ -25,7 +25,8 @@
     "check:security": "node tools/check-security.mjs",
     "package": "node tools/package.mjs",
     "smoke:package": "node tools/smoke-package.mjs",
-    "test:adapter": "node scripts/record-demo.mjs --check"
+    "test:adapter": "node scripts/record-demo.mjs --check",
+    "evidence:next": "node scripts/next-feasibility.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "1.3.1",
