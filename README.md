@@ -78,7 +78,7 @@ Search tasks with Ctrl/Cmd+K, filter executions or changed inputs, inspect a fin
 
 The first adapter accepts **Turbo 2.x, summary schema 1**, with actual cache status and execution metadata. The regression fixture verifies **2.10.13**; other 2.x versions require compatibility validation. Dry-run plans and mismatched Turbo versions are rejected. Missing input maps remain visible.
 
-React, Next.js, and Node projects can participate through their Turbo task cache. This does **not** observe inner Next.js compiler caches, route/data caches, package downloads, CI cache restoration, or remote cache storage. Standalone Next.js, Nx, Gradle/Kotlin, runtime diagnostics, automatic recording, and packaged releases remain future work. Existing Turbo summary viewers overlap with part of this workflow; the focus here is a short comparison and evidence-linked explanations.
+React, Next.js, and Node projects can participate through their Turbo task cache. This does **not** observe inner Next.js compiler caches, route/data caches, package downloads, CI cache restoration, or remote cache storage. The [standalone Next.js feasibility gate](docs/NEXT_STANDALONE_FEASIBILITY.md) records six real Next.js 16.4.3 Webpack builds without Turbo. The result is coarse build evidence only; compiler cache hit/miss causes remain unknown and no standalone adapter is shipped pending Andi’s review. Nx, Gradle/Kotlin, runtime diagnostics, automatic recording, and packaged releases remain future work. Existing Turbo summary viewers overlap with part of this workflow; the focus here is a short comparison and evidence-linked explanations.
 
 ## Local by design
 
