@@ -35,6 +35,11 @@ test('recorded workflow, themes, export, and mobile', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'No matching tasks' })).toBeVisible();
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await page.getByRole('button', { name: 'Export', exact: true }).click();
+  await expect(
+    page.getByText(
+      'Package and task names, input file paths, hashes and run IDs may still be sensitive.',
+    ),
+  ).toBeVisible();
   await expect(page.getByRole('dialog')).toBeVisible();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download JSON' }).click();
