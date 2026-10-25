@@ -36,3 +36,9 @@ The new proptest1.12.0 dependency is test-only, with Cargo.lock pinning its grap
 Alternatives/trial rationale are in TURBO_SEMANTICS.md; shared engineering policy
 files remain unchanged. Reproduce with pnpm install --frozen-lockfile, pnpm check,
 pnpm check:ui, pnpm check:security and the explicit --record command above.
+
+Merge preparation: Linux CI exposed differing SIGINT inheritance in the controlled
+npm-launched fixture. The waiting fixture now registers an explicit SIGINT handler
+before its ready marker. The owned process-group interrupt and the10s deadline
+remain unchanged; timeout failures include bounded native output for diagnosis.
+Local baseline passed; this requires a fresh Linux CI run before merge.

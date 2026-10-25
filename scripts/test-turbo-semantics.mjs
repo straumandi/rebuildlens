@@ -147,7 +147,7 @@ try {
   await put('packages/app/src/index.js', 'export const value = 1;');
   await put(
     'packages/app/build.mjs',
-    "import fs from 'node:fs';import{createHash}from'node:crypto';if(process.env.FIXTURE_FAIL)process.exit(7);if(process.env.FIXTURE_WAIT){console.log('CONTROLLED WAITING');await new Promise(r=>setTimeout(r,30000));}const source=fs.readFileSync('src/index.js','utf8');const key=createHash('sha256').update(source).digest('hex');fs.mkdirSync('.inner-cache',{recursive:true});const file='.inner-cache/'+key;const hit=fs.existsSync(file);if(!hit)fs.writeFileSync(file,source);fs.mkdirSync('dist',{recursive:true});fs.copyFileSync(file,'dist/index.js');console.log('CONTROLLED INNER COMPILER CACHE '+(hit?'HIT':'MISS'));",
+    "import fs from 'node:fs';import{createHash}from'node:crypto';if(process.env.FIXTURE_FAIL)process.exit(7);if(process.env.FIXTURE_WAIT){process.on('SIGINT',()=>process.exit(130));console.log('CONTROLLED WAITING');await new Promise(r=>setTimeout(r,30000));}const source=fs.readFileSync('src/index.js','utf8');const key=createHash('sha256').update(source).digest('hex');fs.mkdirSync('.inner-cache',{recursive:true});const file='.inner-cache/'+key;const hit=fs.existsSync(file);if(!hit)fs.writeFileSync(file,source);fs.mkdirSync('dist',{recursive:true});fs.copyFileSync(file,'dist/index.js');console.log('CONTROLLED INNER COMPILER CACHE '+(hit?'HIT':'MISS'));",
   );
   execute('git', ['init', '-q']);
   const baseline = await capture('baseline');
@@ -259,7 +259,9 @@ try {
       signalled = false;
     const timer = setTimeout(() => {
       process.kill(-child.pid, 'SIGKILL');
-      reject(new Error('Cancellation fixture did not finish within 10 seconds'));
+      reject(
+        new Error('Cancellation fixture did not finish within 10 seconds; owned output: ' + output),
+      );
     }, 10000);
     child.on('error', (error) => {
       clearTimeout(timer);
