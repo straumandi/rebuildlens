@@ -1,7 +1,7 @@
 import { mkdtemp, mkdir, writeFile, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { validateReport } from '../packages/contracts/generated/validators.js';
 const checkOnly = process.argv.includes('--check');
@@ -148,7 +148,97 @@ try {
         `Real Turbo capture must exercise ${rule}`,
       );
     }
+    const rebuildlens = (...args) =>
+      spawnSync(cargo, ['run', '--quiet', '--', ...args], {
+        cwd: root,
+        encoding: 'utf8',
+        timeout: 60_000,
+        maxBuffer: 4 * 1024 * 1024,
+      });
+    // Real `--dry=json` output predicts cache status without running tasks: never evidence.
+    const dry = path.join(temp, 'dry.json');
+    await writeFile(
+      dry,
+      execFileSync(turbo, ['run', 'build', 'test', '--dry=json'], {
+        cwd: temp,
+        env: { ...process.env, TURBO_TELEMETRY_DISABLED: '1' },
+        encoding: 'utf8',
+        timeout: 60_000,
+        maxBuffer: 4 * 1024 * 1024,
+      }),
+    );
+    const refused = rebuildlens('compare', dry, path.join(evidenceDir, 'after.json'));
+    assert.equal(refused.status, 2, refused.stdout);
+    assert.match(refused.stderr, /dry-run/i);
+    assert.equal(rebuildlens('capture', dry, '--output', path.join(temp, 'dry.capture')).status, 2);
+    // Capture bundles of the real summaries reopen to the same comparison.
+    for (const name of ['before', 'after']) {
+      const saved = rebuildlens(
+        'capture',
+        path.join(evidenceDir, `${name}.json`),
+        '--output',
+        path.join(temp, `${name}.capture`),
+        '--json',
+      );
+      assert.equal(saved.status, 0, saved.stderr);
+      const manifest = JSON.parse(saved.stdout);
+      assert.equal(manifest.capture.toolVersion, before.turboVersion);
+      assert.equal(manifest.capture.origin, 'imported-summary');
+    }
+    const bundled = rebuildlens(
+      'compare',
+      path.join(temp, 'before.capture'),
+      path.join(temp, 'after.capture'),
+      '--json',
+    );
+    assert.equal(bundled.status, 0, bundled.stderr);
+    assert.deepEqual(JSON.parse(bundled.stdout).tasks, report.tasks);
+    // `record` runs the real build unchanged and captures Turbo's summary through
+    // TURBO_RUN_SUMMARY, with no --summarize argument.
+    process.env.TURBO_TELEMETRY_DISABLED = '1';
+    const record = (name) =>
+      rebuildlens(
+        'record',
+        '--output',
+        path.join(temp, name),
+        '--cwd',
+        temp,
+        '--trust',
+        '--',
+        turbo,
+        'run',
+        'build',
+        'test',
+        '--cache=local:rw',
+        '--ui=stream',
+      );
+    const unchanged = record('first.recording');
+    assert.equal(unchanged.status, 0, unchanged.stderr);
+    await put('packages/shared/src/index.js', "export const name = 'shared-v3';\n");
+    const changed = record('second.recording');
+    assert.equal(changed.status, 0, changed.stderr);
+    const recorded = rebuildlens(
+      'compare',
+      path.join(temp, 'first.recording'),
+      path.join(temp, 'second.recording'),
+      '--json',
+    );
+    assert.equal(recorded.status, 0, recorded.stderr);
+    const recordedReport = JSON.parse(recorded.stdout);
+    assert.ok(validateReport(recordedReport), JSON.stringify(validateReport.errors));
+    assert.equal(recordedReport.after.capture.origin, 'recorded');
+    assert.equal(recordedReport.after.recording.status, 'completed');
+    assert.equal(recordedReport.after.recording.exitCode, 0);
+    for (const rule of ['changed-input', 'upstream-link', 'reused'])
+      assert.ok(
+        recordedReport.tasks.some((t) => t.rule === rule),
+        `recorded builds show ${rule}`,
+      );
+    console.log(
+      'Verified `rebuildlens record` captures real Turbo builds without changing arguments.',
+    );
     console.log(`Verified real Turbo ${before.turboVersion} cached/changed/upstream evidence.`);
+    console.log('Verified real dry-run JSON is refused and capture bundles reopen unchanged.');
     process.exitCode = 0;
   } else {
     report.source = 'recorded real Turbo fixture';

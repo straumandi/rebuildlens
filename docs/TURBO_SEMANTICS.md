@@ -19,19 +19,20 @@ exit convention is invented here.
 | unmatched        | An exact native task ID occurs in only one capture; never guess a rename                                                                                                |
 | reused           | Native HIT wins over changed metadata; contradictory nonzero execution metadata produces a warning                                                                      |
 | failed           | A non-hit task has an actual nonzero exit; failure is separate from cache cause                                                                                         |
-| unknown          | Unrecognized outcome, missing completion status, task hash or usable input map; missing evidence is not a changed/unchanged value                                       |
+| unknown          | Unrecognized outcome or missing/invalid completion status (exit code and timestamps)                                                                                    |
 | changed-input    | Complete paired native input maps contain a different fingerprint; no file text or unique cause inferred                                                                |
-| changed-metadata | Known paired external-dependency fingerprints or task definitions differ; absent fields are not differences                                                             |
+| changed-metadata | Known paired external-dependency fingerprints, task definitions or captured upstream edges differ; absent fields are not differences                                    |
+| missing-evidence | A non-hit task lacks a usable task hash or file input map in either build; missing evidence is not a changed/unchanged value ([capture evidence](CAPTURE.md))           |
 | upstream-link    | A persistent captured non-self edge links two known different upstream hashes and this task key changed; correlation is not changed output bytes or a unique root cause |
 | changed-key      | Two known task keys differ without finer supported evidence; cause unknown                                                                                              |
 | same-key-miss    | Native MISS with two equal known task hashes; eviction, storage availability/permissions and remote entries remain unknown                                              |
 
 Status precedence is unmatched, native HIT, native failure, unavailable outcome,
-incomplete fingerprints, then the supported difference rules. Independent known
-differences remain displayed on an unknown/HIT/failed finding. A missing prior or
+known paired input/metadata differences, missing evidence, then the key-based rules.
+Independent known differences remain displayed on an unknown/HIT/failed finding. A missing prior or
 current hash cannot create a changed key or upstream link. New/deleted edges are
-visible topology changes; only edges present in both captures support an upstream
-link. Cycles do not trigger recursive cause traversal or invent propagation.
+visible changed-metadata differences; only edges present in both captures support
+an upstream link. Cycles do not trigger recursive cause traversal or invent propagation.
 
 Ordering is deterministic: non-reused tasks first, tasks with recorded changes
 first within that group, then exact task ID lexicographically. Input array order
@@ -80,7 +81,7 @@ deletes outputs or cleans a user's project/cache.
 
 The nested-cache counterexample is this fixture's explicitly observed compiler
 cache, **not Next.js**. It proves an outer task MISS does not imply inner cache
-failure. Standalone Next.js feasibility remains the separate #13 draft. Different
+failure. Standalone Next.js feasibility is recorded separately in [its decision note](NEXT_STANDALONE_FEASIBILITY.md). Different
 Node/compiler distributions, external dependency lock invalidation, other package
 managers and Linux x64 runs require additional native evidence; they are not
 substituted with hand-edited summaries.
