@@ -368,7 +368,12 @@ pub fn analyze(value: Value) -> Result<Report> {
                 kind: DifferenceKind::Configuration,
             });
         }
-        if let (Some(x), Some(y)) = (a["dependencies"].as_array(), b["dependencies"].as_array()) {
+        if capture::graph_present(&a["dependencies"]) && capture::graph_present(&b["dependencies"])
+        {
+            let (x, y) = (
+                a["dependencies"].as_array().unwrap(),
+                b["dependencies"].as_array().unwrap(),
+            );
             let names = |list: &Vec<Value>| -> BTreeSet<String> {
                 list.iter()
                     .filter_map(Value::as_str)
@@ -685,6 +690,27 @@ mod tests {
         .unwrap();
         let web = r.tasks.iter().find(|t| t.id == "web#build").unwrap();
         assert_eq!(web.changed_dependencies, ["lib#build"]);
+    }
+    #[test]
+    fn invalid_graph_entries_do_not_establish_removed_edges() {
+        for invalid in [json!([null]), json!([""]), json!([23]), Value::Null] {
+            let mut a = summary("a", "x", "MISS");
+            a["tasks"][0]["dependencies"] = json!(["lib#build"]);
+            let mut b = a.clone();
+            b["tasks"][0]["dependencies"] = invalid;
+            let r = analyze(pair(a, b)).unwrap();
+            assert!(
+                !r.tasks[0]
+                    .changes
+                    .iter()
+                    .any(|c| c.field.starts_with("Upstream tasks"))
+            );
+            assert_ne!(r.tasks[0].rule, Rule::ChangedMetadata);
+            assert_ne!(
+                r.after.capture.completeness.task_graph,
+                capture::Completeness::Complete
+            );
+        }
     }
     #[test]
     fn task_graph_changes_are_recorded_differences() {
