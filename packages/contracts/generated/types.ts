@@ -11,10 +11,20 @@ export type Completeness = ("complete" | "partial" | "missing")
  * Where the evidence came from. An imported summary carries Turbo's own assertions about the
  * build; RebuildLens did not observe that build itself.
  * 
+ * A recorded capture means RebuildLens ran the command and observed its exit status and
+ * timing itself; the task data is still Turbo's own summary.
+ * 
  * This interface was referenced by `ApiContract`'s JSON-Schema
  * via the `definition` "EvidenceOrigin".
  */
-export type EvidenceOrigin = "imported-summary"
+export type EvidenceOrigin = ("imported-summary" | "recorded")
+/**
+ * How a recorded build ended. Only `completed` is a full, uninterrupted build.
+ * 
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "RecordingStatus".
+ */
+export type RecordingStatus = (("completed" | "build-failed" | "cancelled" | "timed-out") | "stop-failed")
 /**
  * Task outcome in one build. `UNAVAILABLE` means the task is absent from that build;
  * `UNKNOWN` means Turbo reported a cache status this adapter does not interpret.
@@ -78,6 +88,10 @@ export interface Run {
 capture: Capture
 durationMs?: (number | null)
 id: string
+/**
+ * What RebuildLens observed when it ran this build itself; absent for imported summaries.
+ */
+recording?: (Recording | null)
 tool: string
 version: string
 }
@@ -127,6 +141,31 @@ taskHashes: Completeness
 export interface Producer {
 name: string
 version: string
+}
+/**
+ * What RebuildLens observed while running a build. Command text is not stored: the program
+ * name, argument count and a fingerprint identify it without copying secrets in arguments.
+ * 
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "Recording".
+ */
+export interface Recording {
+argumentCount: number
+/**
+ * FNV-1a 64-bit of the NUL-joined argv: equal for the same command, not a secret digest.
+ */
+commandFingerprint: string
+dirty?: (boolean | null)
+endedAtMs: number
+exitCode?: (number | null)
+logsTruncated: boolean
+program: string
+revision?: (string | null)
+signal?: (number | null)
+startedAtMs: number
+status: RecordingStatus
+stderrBytes: number
+stdoutBytes: number
 }
 /**
  * This interface was referenced by `ApiContract`'s JSON-Schema

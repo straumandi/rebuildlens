@@ -504,6 +504,7 @@ dependencies = [
  "anyhow",
  "axum",
  "clap",
+ "libc",
  "schemars",
  "serde",
  "serde_json",

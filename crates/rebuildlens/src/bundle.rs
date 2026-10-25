@@ -1,7 +1,7 @@
 //! Capture bundles on disk: a directory with the unchanged native Turbo summary and a
 //! `manifest.json` describing it. The manifest is written last, atomically, so an interrupted
 //! capture has no manifest and is never read as complete. Bundles are never modified.
-use crate::capture::{self, Capture};
+use crate::capture::{self, Capture, Recording};
 use anyhow::{Context, Result, bail, ensure};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -18,18 +18,22 @@ pub const NATIVE: &str = "turbo-summary.json";
 pub const NATIVE_MAX: u64 = 8 * 1024 * 1024;
 const MANIFEST_MAX: u64 = 64 * 1024;
 
-/// `manifest.json`. `nativeBytes` lets a reader detect a truncated or replaced summary.
+/// `manifest.json`. `nativeBytes` lets a reader detect a truncated or replaced summary. A
+/// recording whose build produced no usable summary has no `capture` and says why.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Manifest {
-    pub capture: Capture,
+    pub capture: Option<Capture>,
     #[schemars(length(max = 64))]
-    pub native_file: String,
+    pub native_file: Option<String>,
     #[schemars(range(max = NATIVE_MAX))]
-    pub native_bytes: u64,
+    pub native_bytes: Option<u64>,
+    pub recording: Option<Recording>,
+    #[schemars(length(max = 1024))]
+    pub missing_reason: Option<String>,
 }
 
-fn read_limited(path: &Path, max: u64, what: &str) -> Result<Vec<u8>> {
+pub fn read_limited(path: &Path, max: u64, what: &str) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
     File::open(path)
         .with_context(|| format!("{what} {} could not be opened", path.display()))?
@@ -44,39 +48,55 @@ fn read_limited(path: &Path, max: u64, what: &str) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
+/// Creates the bundle directory. An existing path is never reused.
+pub fn create_dir(output: &Path) -> Result<()> {
+    fs::create_dir(output).with_context(|| {
+        format!(
+            "Cannot create capture {}. Choose a new path; existing captures are never replaced.",
+            output.display()
+        )
+    })
+}
+/// Copies the native summary into a bundle that has no manifest yet.
+pub fn write_native(output: &Path, bytes: &[u8]) -> Result<()> {
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(output.join(NATIVE))?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    Ok(())
+}
+/// Writes the manifest. The rename is the commit point: before it, the bundle has no manifest
+/// and is read as incomplete.
+pub fn commit(output: &Path, manifest: &Manifest) -> Result<()> {
+    let temporary = output.join(format!(".{MANIFEST}.partial"));
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temporary)?;
+    file.write_all(&serde_json::to_vec_pretty(manifest)?)?;
+    file.sync_all()?;
+    fs::rename(&temporary, output.join(MANIFEST))?;
+    Ok(())
+}
+
 /// Creates a new bundle from a native summary. Fails if `output` exists.
 pub fn create(summary: &Path, output: &Path) -> Result<Manifest> {
     let bytes = read_limited(summary, NATIVE_MAX, "Turbo summary")?;
     let value: Value = serde_json::from_slice(&bytes)
         .with_context(|| format!("{} is not JSON", summary.display()))?;
     let capture = capture::describe(&value)?;
-    fs::create_dir(output).with_context(|| {
-        format!(
-            "Cannot create capture {}. Choose a new path; existing captures are never replaced.",
-            output.display()
-        )
-    })?;
-    let native = output.join(NATIVE);
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&native)?;
-    file.write_all(&bytes)?;
-    file.sync_all()?;
+    create_dir(output)?;
+    write_native(output, &bytes)?;
     let manifest = Manifest {
-        capture,
-        native_file: NATIVE.into(),
-        native_bytes: bytes.len() as u64,
+        capture: Some(capture),
+        native_file: Some(NATIVE.into()),
+        native_bytes: Some(bytes.len() as u64),
+        recording: None,
+        missing_reason: None,
     };
-    let temporary = output.join(format!(".{MANIFEST}.partial"));
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&temporary)?;
-    file.write_all(&serde_json::to_vec_pretty(&manifest)?)?;
-    file.sync_all()?;
-    // The rename is the commit point: before it, the bundle has no manifest.
-    fs::rename(&temporary, output.join(MANIFEST))?;
+    commit(output, &manifest)?;
     Ok(manifest)
 }
 
@@ -93,26 +113,43 @@ pub fn open(dir: &Path) -> Result<(Manifest, Value)> {
     let manifest: Manifest =
         serde_json::from_slice(&read_limited(&manifest_path, MANIFEST_MAX, "Manifest")?)
             .with_context(|| format!("Capture {shown} has an unreadable manifest"))?;
+    let (Some(stored), Some(native_bytes)) = (&manifest.capture, manifest.native_bytes) else {
+        let status = manifest
+            .recording
+            .as_ref()
+            .map_or("", |r| r.status.as_str());
+        bail!(
+            "Capture {shown} has no Turbo summary to compare (build {status}): {}",
+            manifest
+                .missing_reason
+                .as_deref()
+                .unwrap_or("no reason was recorded")
+        );
+    };
     ensure!(
-        manifest.native_file == NATIVE,
+        manifest.native_file.as_deref() == Some(NATIVE),
         "Capture {shown} names an unexpected evidence file"
     );
     let bytes = read_limited(&dir.join(NATIVE), NATIVE_MAX, "Captured summary")?;
     ensure!(
-        bytes.len() as u64 == manifest.native_bytes,
-        "Capture {shown} was modified: its summary has {} bytes, the manifest recorded {}",
+        bytes.len() as u64 == native_bytes,
+        "Capture {shown} was modified: its summary has {} bytes, the manifest recorded {native_bytes}",
         bytes.len(),
-        manifest.native_bytes
     );
     let value: Value = serde_json::from_slice(&bytes)?;
     let described = capture::describe(&value)?;
     // Producer version may differ between the writer and this reader; the evidence may not.
     ensure!(
         Capture {
-            producer: manifest.capture.producer.clone(),
+            producer: stored.producer.clone(),
+            origin: stored.origin,
             ..described
-        } == manifest.capture,
+        } == *stored,
         "Capture {shown} does not match its manifest; the summary was replaced or edited"
+    );
+    ensure!(
+        (stored.origin == capture::EvidenceOrigin::Recorded) == manifest.recording.is_some(),
+        "Capture {shown} has an inconsistent origin"
     );
     Ok((manifest, value))
 }
@@ -149,7 +186,10 @@ mod tests {
         );
         let (read, value) = open(&out).unwrap();
         assert_eq!(read, written);
-        assert_eq!(value["turboVersion"], written.capture.tool_version.as_str());
+        assert_eq!(
+            value["turboVersion"],
+            written.capture.as_ref().unwrap().tool_version.as_str()
+        );
         let mut names: Vec<_> = fs::read_dir(&out)
             .unwrap()
             .map(|e| e.unwrap().file_name().into_string().unwrap())
