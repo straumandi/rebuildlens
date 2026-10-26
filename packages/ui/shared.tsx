@@ -59,7 +59,10 @@ export function Heading({
 export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: string }) {
   return <span className={'badge ' + tone}>{children}</span>;
 }
-/** Shows the recorded sample until a live session report has been validated by `parse`. */
+/**
+ * Shows the recorded sample only when no local session exists. A session without an initial
+ * comparison yields `null`, never the sample, so recorded and live evidence are not confused.
+ */
 export function useReport<T>(sample: T, parse: (data: unknown) => T) {
   const [token] = useState(() => {
     const params = new URLSearchParams(location.hash.slice(1));
@@ -76,6 +79,7 @@ export function useReport<T>(sample: T, parse: (data: unknown) => T) {
     enabled: !!token,
     queryFn: async () => {
       const r = await fetch('/api/report', { headers: { Authorization: `Bearer ${token}` } });
+      if (r.status === 404) return null;
       if (!r.ok) throw new Error('Session unavailable. Reopen the link printed by the CLI.');
       return parse(await readJson(r));
     },
@@ -83,7 +87,7 @@ export function useReport<T>(sample: T, parse: (data: unknown) => T) {
     retry: (failures, error) => error.name !== 'ContractError' && failures < 3,
   });
   return {
-    report: override ?? query.data ?? sample,
+    report: override ?? (token ? (query.data ?? null) : sample),
     token,
     setReport: setOverride,
     error: query.error?.message,

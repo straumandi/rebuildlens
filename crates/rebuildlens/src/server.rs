@@ -1,4 +1,8 @@
-use crate::{api::ApiError, model::Report};
+use crate::{
+    api::ApiError,
+    catalog::{self, CaptureList, CompareCaptures},
+    model::Report,
+};
 use anyhow::{Context, Result};
 use axum::{
     Json, Router,
@@ -9,15 +13,29 @@ use axum::{
     routing::{get, post},
 };
 use serde_json::Value;
-use std::sync::Arc;
+use std::{path::PathBuf, sync::Arc};
 use tower_http::services::ServeDir;
 #[derive(Clone)]
 struct Session {
     token: String,
     host: String,
-    report: Arc<Report>,
+    report: Option<Arc<Report>>,
+    captures: Option<Arc<PathBuf>>,
 }
-pub async fn serve(report: Report, port: u16, no_browser: bool) -> Result<()> {
+/// What a session starts with: an initial comparison, a capture folder to choose from, or both.
+pub struct Start {
+    pub report: Option<Report>,
+    pub captures: Option<PathBuf>,
+    pub port: u16,
+    pub no_browser: bool,
+}
+pub async fn serve(start: Start) -> Result<()> {
+    let Start {
+        report,
+        captures,
+        port,
+        no_browser,
+    } = start;
     let assets = crate::assets::Assets::locate()?;
     let dist = assets.web_ui()?.to_path_buf();
     let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port)).await?;
@@ -26,11 +44,14 @@ pub async fn serve(report: Report, port: u16, no_browser: bool) -> Result<()> {
     let state = Session {
         token: token.clone(),
         host: host.clone(),
-        report: Arc::new(report),
+        report: report.map(Arc::new),
+        captures: captures.clone().map(Arc::new),
     };
     let api = Router::new()
         .route("/report", get(current))
         .route("/compare", post(compare))
+        .route("/captures", get(captures_list))
+        .route("/captures/compare", post(compare_captures))
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .route_layer(middleware::from_fn_with_state(state.clone(), authorize));
     let app = Router::new()
@@ -39,8 +60,14 @@ pub async fn serve(report: Report, port: u16, no_browser: bool) -> Result<()> {
         .layer(middleware::from_fn(headers))
         .with_state(state);
     let url = format!("http://{host}/#session={token}");
+    let folder = captures.map_or(String::new(), |dir| {
+        format!(
+            "  Captures from {}\n",
+            crate::safe(&dir.display().to_string())
+        )
+    });
     println!(
-        "\n  RebuildLens · local evidence inspector\n\n  {url}\n\n  Read-only evidence. No commands run by the browser.\n  Ctrl+C closes the session.\n"
+        "\n  RebuildLens · local evidence inspector\n\n  {url}\n\n{folder}  Read-only evidence. No commands run by the browser.\n  Ctrl+C closes the session.\n"
     );
     if !no_browser {
         open(&url);
@@ -79,8 +106,63 @@ fn rejection(status: StatusCode, message: impl ToString) -> Rejection {
         }),
     )
 }
-async fn current(State(s): State<Session>) -> Json<Report> {
-    Json((*s.report).clone())
+async fn current(State(s): State<Session>) -> Result<Json<Report>, Rejection> {
+    s.report.map(|r| Json((*r).clone())).ok_or_else(|| {
+        rejection(
+            StatusCode::NOT_FOUND,
+            "No comparison yet. Choose two captures to compare.",
+        )
+    })
+}
+async fn captures_list(State(s): State<Session>) -> Result<Json<CaptureList>, Rejection> {
+    let Some(folder) = s.captures else {
+        return Ok(Json(CaptureList::none()));
+    };
+    let read_folder = Arc::clone(&folder);
+    tokio::task::spawn_blocking(move || catalog::list(&read_folder))
+        .await
+        .map_err(|e| rejection(StatusCode::INTERNAL_SERVER_ERROR, e))?
+        .map(Json)
+        .map_err(|e| {
+            rejection(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                catalog::display_error(&e, &folder),
+            )
+        })
+}
+/// Compares two bundles from the session folder by ID. Both are verified in full first.
+async fn compare_captures(
+    State(s): State<Session>,
+    body: Result<Json<CompareCaptures>, JsonRejection>,
+) -> Result<Json<Report>, Rejection> {
+    let Json(request) = body.map_err(rejected)?;
+    let folder = s.captures.ok_or_else(|| {
+        rejection(
+            StatusCode::NOT_FOUND,
+            "This session has no capture folder. Start it with `rebuildlens open <folder>`.",
+        )
+    })?;
+    let read_folder = Arc::clone(&folder);
+    tokio::task::spawn_blocking(move || {
+        let evidence = |id: &str| -> Result<crate::model::Evidence> {
+            let (manifest, summary) = crate::bundle::open(&catalog::resolve(&read_folder, id)?)
+                .with_context(|| format!("Capture {id} cannot be compared"))?;
+            Ok(crate::model::Evidence {
+                summary,
+                recording: manifest.recording,
+            })
+        };
+        crate::model::analyze_evidence(evidence(&request.before)?, evidence(&request.after)?)
+    })
+    .await
+    .map_err(|e| rejection(StatusCode::INTERNAL_SERVER_ERROR, e))?
+    .map(Json)
+    .map_err(|e| {
+        rejection(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            catalog::display_error(&e, &folder),
+        )
+    })
 }
 /// Comparison bodies above this size are refused before parsing, matching the CLI file limit.
 const BODY_LIMIT: usize = 8 * 1024 * 1024;
