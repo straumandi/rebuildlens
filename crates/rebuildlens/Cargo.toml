@@ -21,4 +21,4 @@ schemars = "1"
 # Signals the recorded build's own process group (killpg semantics) for cancellation.
 libc = "0.2"
 [dev-dependencies]
-proptest = "1"
+proptest = "1.12.0"
