@@ -27,6 +27,9 @@ const script = [
   update
     ? 'if [ -d tests/visual/__screenshots__ ]; then cp -a tests/visual/__screenshots__ /out/; fi'
     : 'true',
+  // Hand results back to the invoking user; files written by the container's root would
+  // otherwise block later steps that clean test-results/ on Linux hosts.
+  `chown -R ${process.getuid?.() ?? 0}:${process.getgid?.() ?? 0} /out`,
   'exit ${status:-0}',
 ].join('\n');
 const result = spawnSync(
