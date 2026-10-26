@@ -259,6 +259,11 @@ fn status(v: Option<&Value>) -> CacheStatus {
         _ => CacheStatus::Unknown,
     }
 }
+fn edge_set(value: &Value) -> Option<BTreeSet<Option<&str>>> {
+    value
+        .as_array()
+        .map(|edges| edges.iter().map(Value::as_str).collect())
+}
 fn changed_map(a: &Value, b: &Value, key: &str, kind: DifferenceKind, out: &mut Vec<Difference>) {
     if key == "inputs" && (!capture::inputs_present(&a[key]) || !capture::inputs_present(&b[key])) {
         return;
@@ -563,7 +568,8 @@ pub fn analyze_evidence(before: Evidence, after: Evidence) -> Result<Report> {
         {
             task_warnings.push(format!("{id}: native HIT conflicts with nonzero execution metadata; inspect the original summary."));
         }
-        if av.is_some() && bv.is_some() && a["dependencies"] != b["dependencies"] {
+        // Edge order is not topology; compare as sets, keeping invalid entries distinct.
+        if paired && edge_set(&a["dependencies"]) != edge_set(&b["dependencies"]) {
             task_warnings.push(format!("{id}: dependency topology differs; only persistent captured edges support upstream links."));
         }
         if !task_warnings.is_empty() {
@@ -974,6 +980,19 @@ mod tests {
             );
             assert!(!web.changed_dependencies.contains(&web.id));
         }
+    }
+    #[test]
+    fn reordered_dependency_edges_are_not_a_topology_change() {
+        let mut a = summary("a", "x", "MISS");
+        let mut b = summary("a", "x", "MISS");
+        a["tasks"][0]["dependencies"] = json!(["lib#build", "ui#build"]);
+        b["tasks"][0]["dependencies"] = json!(["ui#build", "lib#build"]);
+        let r = analyze(pair(a.clone(), b)).unwrap();
+        assert!(!r.warnings.iter().any(|w| w.contains("topology differs")));
+        let mut added = a.clone();
+        added["tasks"][0]["dependencies"] = json!(["lib#build", "ui#build", "api#build"]);
+        let r = analyze(pair(a, added)).unwrap();
+        assert!(r.warnings.iter().any(|w| w.contains("topology differs")));
     }
     #[test]
     fn ordering_is_deterministic_for_reordered_input_tasks_and_cycles() {
