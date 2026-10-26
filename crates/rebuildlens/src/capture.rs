@@ -512,6 +512,19 @@ pub fn comparability(before: &Value, after: &Value) -> Result<Vec<String>> {
     Ok(warnings)
 }
 
+/// Turbo versions whose real summaries were validated end to end by `pnpm compat:matrix`
+/// (docs/COMPATIBILITY.md). Other 2.x versions are parsed but named as unverified.
+pub const VERIFIED_TURBO: &[&str] = &["2.9.18", "2.10.13", "2.11.10"];
+pub fn unverified_turbo(version: &str) -> Option<String> {
+    (!VERIFIED_TURBO.contains(&version)).then(|| {
+        format!(
+            "Turbo {} is not in the verified set ({}). The 2.x summary schema was parsed, but explanations were validated only on those versions; see docs/COMPATIBILITY.md.",
+            crate::safe(version),
+            VERIFIED_TURBO.join(", ")
+        )
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

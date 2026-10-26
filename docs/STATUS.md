@@ -23,6 +23,6 @@ The first source preview implements a useful comparison workflow; the broader im
 
 ## Next
 
-Validate additional Turbo versions and real project layouts (#14); decide on npm distribution; then Nx and Gradle adapters and later runtime-cache instrumentation. Do not equate task-cache evidence with inner framework cache behavior.
+Real Next.js/React/Node layouts are verified on Turbo 2.9.18, 2.10.13 and 2.11.10 with npm and pnpm ([matrix](TURBO_COMPATIBILITY.md), #14); decide on npm distribution; then Nx and Gradle adapters and later runtime-cache instrumentation. Do not equate task-cache evidence with inner framework cache behavior.
 
 The repository stays private. Neither the source preview nor its PR publishes Pages.

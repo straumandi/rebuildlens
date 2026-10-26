@@ -28,16 +28,22 @@ enum Commands {
     Compare {
         before: PathBuf,
         after: PathBuf,
+        /// Print the versioned report as JSON on stdout (schema: `rebuildlens schema`)
         #[arg(long)]
         json: bool,
+        /// Then serve the report in the local inspector
         #[arg(long)]
         open: bool,
+        /// Also save the report to this new file; existing files are never replaced
         #[arg(long)]
         output: Option<PathBuf>,
+        /// Save --output as a self-contained HTML document instead of JSON
         #[arg(long)]
         html: bool,
+        /// With --open, print the session link instead of opening a browser
         #[arg(long)]
         no_browser: bool,
+        /// With --open, the local port (0 picks a free one)
         #[arg(long, default_value_t = 0)]
         port: u16,
         /// Exit 1 when tasks match this policy. Cache misses never fail by default
@@ -333,6 +339,11 @@ fn render(r: &model::Report) {
                 safe(d.before.as_deref().unwrap_or("unavailable")),
                 safe(d.after.as_deref().unwrap_or("unavailable"))
             );
+        }
+        // Name the upstream tasks whose hashes changed; the next step points at them.
+        if !t.changed_dependencies.is_empty() {
+            let upstream: Vec<String> = t.changed_dependencies.iter().map(|d| safe(d)).collect();
+            println!("    upstream changed: {}", upstream.join(", "));
         }
         println!("  {}\n  Next: {}\n", t.explanation, t.next_step);
     }
