@@ -59,6 +59,14 @@ try {
       `Packaged README link is missing: ${link}`,
     );
   }
+  for (const doc of [
+    'SECURITY.md',
+    'SUPPORT.md',
+    'CONTRIBUTING.md',
+    'CODE_OF_CONDUCT.md',
+    'docs/COMPATIBILITY.md',
+  ])
+    assert.ok(fs.existsSync(path.join(install, doc)), `Missing packaged support document ${doc}`);
   for (const file of [
     'LICENSE',
     'README.md',
