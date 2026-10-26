@@ -407,9 +407,25 @@ test('reflow at 320 CSS pixels (400% zoom) keeps app and site usable without sid
   for (const url of ['/', 'http://127.0.0.1:5174/rebuildlens/']) {
     await page.goto(url);
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), url).toBe(
-      true,
+    // Name what overflows, so a failure on another font stack explains itself.
+    const overflowing = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('body *')]
+        .filter((el) => {
+          const box = el.getBoundingClientRect();
+          const parent = el.parentElement?.getBoundingClientRect();
+          return (
+            box.width > 0 &&
+            box.right > innerWidth + 1 &&
+            (!parent || parent.right <= innerWidth + 1) &&
+            !el.closest('.sr-only,.skip')
+          );
+        })
+        .map((el) => `${el.tagName.toLowerCase()}.${String(el.className)}`),
     );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      `${url}: ${overflowing.join(', ')}`,
+    ).toBe(true);
   }
 });
 
