@@ -17,6 +17,7 @@ const docs = [
   'docs/LICENSE_REVIEW.md',
   'docs/FIRST_USE_REVIEW.md',
   'docs/engineering/THREAT_MODEL.md',
+  'docs/RELEASE_READINESS.md',
 ];
 test('documentation links resolve locally and images retain meaningful alt text', () => {
   let links = 0;
