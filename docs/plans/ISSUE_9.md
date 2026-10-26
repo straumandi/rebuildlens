@@ -1,8 +1,8 @@
 # Turbo explanation semantics (#9)
 
-Base: origin/fix/a11y-baseline; draft PR targets that branch and is stacked. Scope
-excludes #8 capture manifest/completeness/comparability parser changes and #13's
-standalone Next.js feasibility work.
+Base: main (originally stacked on fix/a11y-baseline). Scope excludes #8 capture
+manifest/completeness/comparability parser changes and #13's standalone Next.js
+feasibility work.
 
 Acceptance: expanded native outcomes; HIT priority; unknown missing evidence;
 native graph correlation; outer/inner separation; stable vocabulary/order/cost;
@@ -46,3 +46,13 @@ The diagnostic CI rerun showed no ready marker: GitHub Actions makes Turbo's aut
 log order grouped even with --ui=stream. Cancellation now explicitly requests
 --log-order=stream, so the ready marker is observable before the waiting task ends.
 The unchanged14-run corpus and SIGINT case pass with CI=true GITHUB_ACTIONS=true.
+
+Completion: the remaining lock/toolchain evidence is now native. Probing Turbo
+2.10.13 showed that a locked external version edit changes the per-task
+external-dependency hash and key; .node-version as a global dependency and root
+engines change the key; an undeclared toolchain file or a different Node on PATH
+keeps the key and replays the old output. The corpus asserts all of these (18 runs
+in normal mode, 19 with --alt-node, which recorded v22.21.0 output replayed under
+v26.3.0). Native output now scrubs the resolved npm path and home directory; the
+earlier corpus held /opt/homebrew/bin/npm. Reproduce with
+node scripts/test-turbo-semantics.mjs --record --alt-node <second Node bin dir>.

@@ -49,7 +49,7 @@ combined warning, preserving the report's warning-count bound.
 pnpm install --frozen-lockfile
 cargo build --locked
 pnpm test:adapter
-node scripts/test-turbo-semantics.mjs --record
+node scripts/test-turbo-semantics.mjs --record --alt-node <bin directory of a second Node>
 ```
 
 The normal adapter check is non-mutating: it creates and deletes only an owned
@@ -59,33 +59,45 @@ The explicit --record form writes the sanitized native corpus under
 The existing three-build/six-task corpus remains, including real upstream links.
 
 The expanded fixture uses one npm-workspace package/lockfile v3 and an explicit
-small compiler script, no downloaded project dependencies. Turbo is the installed
+small compiler script. One external package (is-number) exists only as a lockfile
+entry; nothing is downloaded or installed, because Turbo hashes the lockfile. Turbo is the installed
 pinned 2.10.13 binary. Commands have time/output budgets. The harness clears inherited
 Turbo team/token variables, requests local cache only (native --force cannot be
 combined with --cache), and interrupts only its own process group. It never forces,
 deletes outputs or cleans a user's project/cache.
 
-| Controlled native case              | Oracle / expected observation                                                                                          |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Baseline / unchanged                | First MISS, unchanged HIT; engine reused                                                                               |
-| Explicit output removal             | Native HIT restores dist/index.js; output bytes checked                                                                |
-| Forced outer run                    | Same key MISS while the controlled inner compiler logs HIT; engine same-key-miss with unknown cause                    |
-| Source edit                         | Native input hash difference and changed-input                                                                         |
-| Global file edit                    | Native key difference without per-task file change; changed-key, not a fabricated global root cause                    |
-| Task output configuration edit      | Captured known task definition difference; changed-metadata                                                            |
-| Workspace lock package-version edit | For this precise fixture, key stays equal and native HIT/reused; this is not external dependency invalidation coverage |
-| cache:false / repeat                | Native MISS without forced storage/eviction inference                                                                  |
-| Compiler implementation source edit | Recorded build.mjs input fingerprint changes; not a claim every runtime/toolchain version is tracked                   |
-| Declared output not produced        | Native follow-up HIT remains reused; log-only cached task is not guessed to have produced bytes                        |
-| Failed build                        | Actual task exit7, distinct failed finding                                                                             |
-| No-script task                      | Omitted from native task records; absence is not a hit                                                                 |
-| Real SIGINT                         | Turbo may exit0 while retaining an empty task summary; rejected as incomplete evidence, not a completed comparison     |
+| Controlled native case              | Oracle / expected observation                                                                                         |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Baseline / unchanged                | First MISS, unchanged HIT; engine reused                                                                              |
+| Explicit output removal             | Native HIT restores dist/index.js; output bytes checked                                                               |
+| Forced outer run                    | Same key MISS while the controlled inner compiler logs HIT; engine same-key-miss with unknown cause                   |
+| Source edit                         | Native input hash difference and changed-input                                                                        |
+| Global file edit                    | Native key difference without per-task file change; changed-key, not a fabricated global root cause                   |
+| Task output configuration edit      | Captured known task definition difference; changed-metadata                                                           |
+| Workspace lock package-version edit | For this precise fixture, key stays equal and native HIT/reused; a workspace version is not an external dependency    |
+| External dependency lock edit       | Locked is-number 7.0.0 → 7.0.1 changes the native per-task external-dependency hash and key; MISS, changed-metadata   |
+| Declared runtime pin edit           | .node-version listed in globalDependencies, 24 → 26: native key change; changed-key with a global-metadata warning    |
+| Declared engines edit               | Root package.json engines added: native key change; changed-key, cause not guessed                                    |
+| Undeclared toolchain edit           | A file the build reads outside declared inputs changes; same key, native HIT replays the old toolchain output; reused |
+| Undeclared runtime switch           | Recorded with --alt-node only: build run under another Node; same key, HIT replays the old runtime output; reused     |
+| cache:false / repeat                | Native MISS without forced storage/eviction inference                                                                 |
+| Compiler implementation source edit | Recorded build.mjs input fingerprint changes; not a claim every runtime/toolchain version is tracked                  |
+| Declared output not produced        | Native follow-up HIT remains reused; log-only cached task is not guessed to have produced bytes                       |
+| Failed build                        | Actual task exit7, distinct failed finding                                                                            |
+| No-script task                      | Omitted from native task records; absence is not a hit                                                                |
+| Real SIGINT                         | Turbo may exit0 while retaining an empty task summary; rejected as incomplete evidence, not a completed comparison    |
 
 The nested-cache counterexample is this fixture's explicitly observed compiler
 cache, **not Next.js**. It proves an outer task MISS does not imply inner cache
-failure. Standalone Next.js feasibility is recorded separately in [its decision note](NEXT_STANDALONE_FEASIBILITY.md). Different
-Node/compiler distributions, external dependency lock invalidation, other package
-managers and Linux x64 runs require additional native evidence; they are not
+failure. Standalone Next.js feasibility is recorded separately in [its decision note](NEXT_STANDALONE_FEASIBILITY.md). External
+dependency lock edits invalidate the key through Turbo's lockfile hash. A
+toolchain change is visible only when the project declares it (a global dependency
+such as .node-version, or engines); an undeclared toolchain or runtime change keeps
+the key and replays output produced by the old one, so RebuildLens reports reuse
+and never invents a toolchain cause. The real runtime switch needs a second Node
+installation and is recorded with --alt-node; the portable undeclared-toolchain
+case asserts the same native behaviour in every normal run, including Linux x64 CI.
+Other package managers' lockfiles are not established by this corpus; nothing is
 substituted with hand-edited summaries.
 
 ## Negative/property checks and residual gates
@@ -98,8 +110,9 @@ for those invariants. Proptest is test-only and already used by sibling Lens rep
 manual cases alone miss combinations, while a new general test framework is not
 needed. Cargo.lock pins the tested dependency graph.
 
-MacOS arm64 local results and check commands are recorded in the PR/plan. Linux x64,
-other native toolchain combinations and final security checks remain distinct
-required evidence. The raw native task list—not the analyzer's own report—grounds
+MacOS arm64 local results and check commands are recorded in the PR/plan; CI runs the
+same non-mutating corpus on Linux x64 through pnpm check. Recorded native output
+replaces the fixture directory, the resolved npm path and the home directory, and
+recording fails if a home path would remain. The raw native task list—not the analyzer's own report—grounds
 each claimed fixture outcome. Reports do not preserve raw commands/environment
 values; synthetic fixture output contains no project/customer secrets.

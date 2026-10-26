@@ -1,7 +1,7 @@
 // Native Turbo regression corpus. Only this harness's owned temporary workspace
 // is edited, forced, uncached, interrupted or cleaned; imported commands never run.
 import { mkdtemp, mkdir, readFile, writeFile, readdir, rm, realpath } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync, spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
@@ -22,6 +22,24 @@ for (const name of Object.keys(env)) if (name.startsWith('TURBO_')) delete env[n
 delete env.NODE_OPTIONS;
 env.TURBO_TELEMETRY_DISABLED = '1';
 const records = [];
+// Native failure output names the resolved package-manager binary; keep machine paths out.
+const scrub = (text) =>
+  text
+    .replaceAll(temp, '<fixture>')
+    .replace(/\S*\/npm(?= run )/g, 'npm')
+    .replaceAll(homedir(), '<home>');
+// --alt-node <bin dir> (record mode only) adds a real undeclared runtime switch to the corpus.
+const altNodeAt = process.argv.indexOf('--alt-node');
+const altNode = altNodeAt === -1 ? undefined : process.argv[altNodeAt + 1];
+assert.ok(
+  altNodeAt === -1 || (altNode && process.argv.includes('--record')),
+  'Usage: --record [--alt-node <node bin directory>]',
+);
+const externalLock = (version) => ({
+  version,
+  resolved: `https://registry.npmjs.org/is-number/-/is-number-${version}.tgz`,
+  integrity: `sha512-fixture-${version}`,
+});
 function execute(command, args, cwd = temp, extraEnv = {}) {
   const result = spawnSync(command, args, {
     cwd,
@@ -91,7 +109,7 @@ async function capture(name, flags = [], extraEnv = {}, expectedCode = 0) {
     name,
     summary: sanitized(summary),
     exitCode: run.status,
-    nativeOutput: (run.stdout + run.stderr).replaceAll(temp, '<fixture>'),
+    nativeOutput: scrub(run.stdout + run.stderr),
   };
   records.push(record);
   return record;
@@ -125,12 +143,18 @@ try {
     lockfileVersion: 3,
     packages: {
       '': { name: 'semantics-fixture', workspaces: ['packages/*'] },
-      'packages/app': { name: '@fixture/app', version: '1.0.0' },
+      'packages/app': {
+        name: '@fixture/app',
+        version: '1.0.0',
+        dependencies: { 'is-number': '^7.0.0' },
+      },
       'node_modules/@fixture/app': { resolved: 'packages/app', link: true },
+      // Locked only: Turbo hashes lockfile entries and never needs the package installed.
+      'node_modules/is-number': externalLock('7.0.0'),
     },
   });
   const config = {
-    globalDependencies: ['global.txt'],
+    globalDependencies: ['global.txt', '.node-version'],
     globalPassThroughEnv: ['FIXTURE_FAIL', 'FIXTURE_WAIT'],
     tasks: {
       build: { inputs: ['src/**', 'build.mjs', 'package.json'], outputs: ['dist/**'] },
@@ -139,15 +163,19 @@ try {
   };
   await put('turbo.json', config);
   await put('global.txt', 'initial');
+  await put('.node-version', '24\n');
+  // Outside every declared input: a toolchain the task uses but Turbo cannot see.
+  await put('toolchain/compiler.txt', '1');
   await put('packages/app/package.json', {
     name: '@fixture/app',
     version: '1.0.0',
+    dependencies: { 'is-number': '^7.0.0' },
     scripts: { build: 'node build.mjs' },
   });
   await put('packages/app/src/index.js', 'export const value = 1;');
   await put(
     'packages/app/build.mjs',
-    "import fs from 'node:fs';import{createHash}from'node:crypto';if(process.env.FIXTURE_FAIL)process.exit(7);if(process.env.FIXTURE_WAIT){process.on('SIGINT',()=>process.exit(130));console.log('CONTROLLED WAITING');await new Promise(r=>setTimeout(r,30000));}const source=fs.readFileSync('src/index.js','utf8');const key=createHash('sha256').update(source).digest('hex');fs.mkdirSync('.inner-cache',{recursive:true});const file='.inner-cache/'+key;const hit=fs.existsSync(file);if(!hit)fs.writeFileSync(file,source);fs.mkdirSync('dist',{recursive:true});fs.copyFileSync(file,'dist/index.js');console.log('CONTROLLED INNER COMPILER CACHE '+(hit?'HIT':'MISS'));",
+    "import fs from 'node:fs';import{createHash}from'node:crypto';if(process.env.FIXTURE_FAIL)process.exit(7);if(process.env.FIXTURE_WAIT){process.on('SIGINT',()=>process.exit(130));console.log('CONTROLLED WAITING');await new Promise(r=>setTimeout(r,30000));}console.log('CONTROLLED RUNTIME '+process.version+' TOOLCHAIN '+fs.readFileSync('../../toolchain/compiler.txt','utf8'));const source=fs.readFileSync('src/index.js','utf8');const key=createHash('sha256').update(source).digest('hex');fs.mkdirSync('.inner-cache',{recursive:true});const file='.inner-cache/'+key;const hit=fs.existsSync(file);if(!hit)fs.writeFileSync(file,source);fs.mkdirSync('dist',{recursive:true});fs.copyFileSync(file,'dist/index.js');console.log('CONTROLLED INNER COMPILER CACHE '+(hit?'HIT':'MISS'));",
   );
   execute('git', ['init', '-q']);
   const baseline = await capture('baseline');
@@ -205,6 +233,58 @@ try {
   );
   assert.equal(nextLockTask.cache.status, 'HIT');
   assert.equal(lockFinding.rule, 'reused');
+  const buildTask = (record) => record.summary.tasks.find((t) => t.task === 'build');
+  const finding = async (a, b) =>
+    (await compare(a, b)).tasks.find((t) => t.id === '@fixture/app#build');
+  lock.packages['node_modules/is-number'] = externalLock('7.0.1');
+  await put('package-lock.json', lock);
+  const externalLockChange = await capture('external-lock-change');
+  assert.notEqual(
+    buildTask(externalLockChange).hashOfExternalDependencies,
+    buildTask(lockChange).hashOfExternalDependencies,
+  );
+  assert.notEqual(buildTask(externalLockChange).hash, buildTask(lockChange).hash);
+  assert.equal(buildTask(externalLockChange).cache.status, 'MISS');
+  const externalFinding = await finding(lockChange, externalLockChange);
+  assert.equal(externalFinding.rule, 'changed-metadata');
+  assert.ok(externalFinding.changes.some((c) => c.field === 'External dependency fingerprint'));
+  // Declared toolchain channels change the native key; the cause stays a key change.
+  await put('.node-version', '26\n');
+  const runtimePin = await capture('declared-runtime-pin-change');
+  assert.equal(buildTask(runtimePin).cache.status, 'MISS');
+  const runtimePinReport = await compare(externalLockChange, runtimePin);
+  assert.equal(
+    runtimePinReport.tasks.find((t) => t.id === '@fixture/app#build').rule,
+    'changed-key',
+  );
+  assert.ok(runtimePinReport.warnings.some((w) => w.startsWith('Global cache metadata differs')));
+  const rootPackage = JSON.parse(await readFile(path.join(temp, 'package.json'), 'utf8'));
+  rootPackage.engines = { node: '>=24' };
+  await put('package.json', rootPackage);
+  const engines = await capture('declared-engines-change');
+  assert.equal(buildTask(engines).cache.status, 'MISS');
+  assert.equal((await finding(runtimePin, engines)).rule, 'changed-key');
+  // An undeclared toolchain change keeps the key: native HIT replays output from the old one.
+  await put('toolchain/compiler.txt', '2');
+  const undeclared = await capture('undeclared-toolchain-change');
+  assert.equal(buildTask(undeclared).cache.status, 'HIT');
+  assert.equal(buildTask(undeclared).hash, buildTask(engines).hash);
+  assert.match(undeclared.nativeOutput, /TOOLCHAIN 1/);
+  assert.doesNotMatch(undeclared.nativeOutput, /TOOLCHAIN 2/);
+  assert.equal((await finding(engines, undeclared)).rule, 'reused');
+  if (altNode) {
+    const version = execute(path.join(altNode, 'node'), ['--version']).stdout.trim();
+    const replayed = undeclared.nativeOutput.match(/CONTROLLED RUNTIME (v[\d.]+)/)?.[1];
+    assert.ok(replayed && replayed !== version, 'The alternate runtime must differ');
+    const runtime = await capture('undeclared-runtime-change', [], {
+      PATH: altNode + path.delimiter + env.PATH,
+    });
+    assert.equal(buildTask(runtime).cache.status, 'HIT');
+    assert.equal(buildTask(runtime).hash, buildTask(undeclared).hash);
+    assert.match(runtime.nativeOutput, new RegExp(`CONTROLLED RUNTIME ${replayed}`));
+    assert.equal((await finding(undeclared, runtime)).rule, 'reused');
+    runtime.runtimes = { replayedFrom: replayed, invokedWith: version };
+  }
   config.tasks.build.cache = false;
   await put('turbo.json', config);
   const disabled = await capture('non-cacheable');
@@ -292,7 +372,7 @@ try {
         exitCode: code,
         signal,
         signalled,
-        nativeOutput: output.replaceAll(temp, '<fixture>'),
+        nativeOutput: scrub(output),
       });
     });
   });
@@ -345,8 +425,10 @@ try {
     'Native Turbo omits the no-script task; absence is not a cache hit',
   );
   assert.equal(disabledAgain.summary.tasks.length, 1);
-  // Toolchain identity is a separate comparability gate (#8); do not synthesize
-  // changed output bytes or an inner Next.js event from this controlled compiler.
+  // Undeclared toolchain/runtime changes are invisible to the native key (asserted above);
+  // do not synthesize changed output bytes or an inner Next.js event from this compiler.
+  for (const record of [...records, cancellation])
+    assert.ok(!JSON.stringify(record).includes(homedir()), `${record.name} leaks a home path`);
   if (process.argv.includes('--record')) {
     await writeFile(
       path.join(root, 'docs/evidence/turbo-semantics/native-cases.json'),
@@ -356,7 +438,8 @@ try {
           arch: process.arch,
           node: process.version,
           turbo: '2.10.13',
-          packageManager: 'npm workspace lock v3; fixture does not install external packages',
+          packageManager:
+            'npm workspace lock v3; one locked external package (is-number), never installed',
           boundary:
             'Owned synthetic workspace; inner cache is the fixture compiler, not Next.js. No production/user caches changed.',
           records,
@@ -368,7 +451,7 @@ try {
     );
   }
   console.log(
-    `Verified ${records.length} real Turbo runs: reuse/restoration, force/inner-cache counterexample, source/global/config/lockfile/non-cacheable/failure cases.`,
+    `Verified ${records.length} real Turbo runs: reuse/restoration, force/inner-cache counterexample, source/global/config/lockfile/external-lock/toolchain/non-cacheable/failure cases.`,
   );
 } finally {
   await rm(temp, { recursive: true, force: true });
