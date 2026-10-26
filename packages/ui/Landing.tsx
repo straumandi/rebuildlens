@@ -244,7 +244,7 @@ export function Landing({ children }: { children: ReactNode }) {
               </span>
               <Copy value={setup} label="Copy commands" />
             </div>
-            <pre>
+            <pre role="region" aria-label="Setup commands" tabIndex={0}>
               <code>
                 <span className="terminal-comment"># Start with the recorded demo</span>
                 {'\n'}
@@ -269,6 +269,10 @@ export function Landing({ children }: { children: ReactNode }) {
           </div>
           <div>
             {[
+              [
+                'Can I run it in CI?',
+                'Yes. compare --json prints a versioned report, a normal cache miss exits 0, and --fail-on regression is an explicit opt-in to fail on lost cache reuse. The repository documents a GitHub Actions example that uploads the redacted report without a hosted service or write token.',
+              ],
               [
                 'Does it support my Next.js or React project?',
                 'The initial adapter compares Turbo task-cache evidence. React, Next.js, and Node projects using Turbo can participate. Standalone Next.js has coarse build evidence only: no compiler cache hit/miss causes and no standalone adapter. Its feasibility report awaits owner review. Runtime caches, Nx, and Gradle remain future work.',

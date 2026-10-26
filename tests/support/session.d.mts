@@ -1,1 +1,1 @@
-export function session(): Promise<{ url: string; close: () => Promise<unknown> }>;
+export function session(args?: string[]): Promise<{ url: string; close: () => Promise<unknown> }>;

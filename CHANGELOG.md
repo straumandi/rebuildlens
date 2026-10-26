@@ -4,5 +4,8 @@ All notable changes to RebuildLens are recorded here. Versions follow [Semantic 
 
 ## Unreleased
 
+- `rebuildlens open <folder>` lists capture bundles with origin, build status, Turbo version, task count and completeness, and compares a chosen pair in the browser. Interrupted, empty, partial and unsupported captures show a next action; a pending comparison keeps the previous result.
+- `compare --fail-on regression|miss` makes CI fail on lost cache reuse or any execution. The default never fails on a cache miss. See docs/CI.md for exit codes and a GitHub Actions example.
+- The inspector reopens exported reports as offline evidence, shows each build's provenance, and filters unknown causes and unmatched tasks.
 - Self-contained release archives for macOS arm64 and Linux x64 with a CycloneDX inventory and SHA256 checksums, smoke-tested outside the checkout.
 - The UI and recorded demo are located relative to the installed binary instead of the build machine.

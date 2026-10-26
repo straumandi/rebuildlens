@@ -2,7 +2,9 @@ mod api;
 mod assets;
 mod bundle;
 mod capture;
+mod catalog;
 mod model;
+mod policy;
 mod privacy;
 mod record;
 mod server;
@@ -14,7 +16,7 @@ use std::path::PathBuf;
 #[command(
     version,
     about = "Find out why your build rebuilt.",
-    after_help = "Start: rebuildlens demo\nImports actual Turbo summaries (turbo run --summarize). Does not execute imported commands.\n\nKeep a summary with its provenance:\n  rebuildlens capture .turbo/runs/<id>.json --output before.capture\n  rebuildlens compare before.capture after.capture"
+    after_help = "Start: rebuildlens demo\nImports actual Turbo summaries (turbo run --summarize). Does not execute imported commands.\n\nKeep a summary with its provenance:\n  rebuildlens capture .turbo/runs/<id>.json --output before.capture\n  rebuildlens compare before.capture after.capture\n  rebuildlens open .   # choose captures in the browser\n\nEXIT CODES (compare)\n  0  compared; cache misses are normal outcomes\n  1  tasks matched the explicit --fail-on policy\n  2  invalid, incomplete or incomparable evidence, or an operational failure"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -34,6 +36,22 @@ enum Commands {
         output: Option<PathBuf>,
         #[arg(long)]
         html: bool,
+        #[arg(long)]
+        no_browser: bool,
+        #[arg(long, default_value_t = 0)]
+        port: u16,
+        /// Exit 1 when tasks match this policy. Cache misses never fail by default
+        #[arg(long, value_enum, default_value_t = policy::FailOn::None)]
+        fail_on: policy::FailOn,
+    },
+    /// Choose and compare capture bundles from a folder in the local inspector
+    #[command(
+        after_help = "Example:\n  rebuildlens record --output captures/before.capture --trust -- pnpm turbo run build\n  rebuildlens record --output captures/after.capture --trust -- pnpm turbo run build\n  rebuildlens open captures\n\nThe browser lists the bundles in the folder (not its subfolders) with their origin, status and completeness. Nothing in a capture is executed."
+    )]
+    Open {
+        /// Folder whose subdirectories are capture bundles
+        #[arg(default_value = ".")]
+        folder: PathBuf,
         #[arg(long)]
         no_browser: bool,
         #[arg(long, default_value_t = 0)]
@@ -186,7 +204,38 @@ async fn run(cli: Cli) -> Result<u8> {
         Commands::Demo { no_browser, port } => {
             let r: model::Report =
                 serde_json::from_value(read(&assets::Assets::locate()?.sample)?)?;
-            server::serve(r, port, no_browser).await?;
+            server::serve(server::Start {
+                report: Some(r),
+                captures: None,
+                port,
+                no_browser,
+            })
+            .await?;
+            Ok(0)
+        }
+        Commands::Open {
+            folder,
+            no_browser,
+            port,
+        } => {
+            let folder = folder.canonicalize().with_context(|| {
+                format!(
+                    "Capture folder {} could not be opened",
+                    safe(&folder.display().to_string())
+                )
+            })?;
+            anyhow::ensure!(
+                folder.is_dir(),
+                "{} is a file. Pass the folder that contains your capture bundles.",
+                safe(&folder.display().to_string())
+            );
+            server::serve(server::Start {
+                report: None,
+                captures: Some(folder),
+                port,
+                no_browser,
+            })
+            .await?;
             Ok(0)
         }
         Commands::Compare {
@@ -198,8 +247,13 @@ async fn run(cli: Cli) -> Result<u8> {
             html,
             no_browser,
             port,
+            fail_on,
         } => {
             let report = model::analyze_evidence(evidence(&before)?, evidence(&after)?)?;
+            let violations: Vec<String> = policy::violations(&report, fail_on)
+                .iter()
+                .map(|t| safe(&t.id))
+                .collect();
             if let Some(path) = output {
                 write_report(&report, &path, html)?;
             }
@@ -208,10 +262,34 @@ async fn run(cli: Cli) -> Result<u8> {
             } else {
                 render(&report);
             }
-            if open {
-                server::serve(report, port, no_browser).await?;
+            if !violations.is_empty() {
+                eprintln!(
+                    "\n  RebuildLens · --fail-on {} matched {} task(s): {}{}\n",
+                    match fail_on {
+                        policy::FailOn::None => "none",
+                        policy::FailOn::Regression => "regression",
+                        policy::FailOn::Miss => "miss",
+                    },
+                    violations.len(),
+                    violations
+                        .iter()
+                        .take(10)
+                        .cloned()
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    if violations.len() > 10 { ", …" } else { "" }
+                );
             }
-            Ok(0)
+            if open {
+                server::serve(server::Start {
+                    report: Some(report),
+                    captures: None,
+                    port,
+                    no_browser,
+                })
+                .await?;
+            }
+            Ok(if violations.is_empty() { 0 } else { 1 })
         }
     }
 }

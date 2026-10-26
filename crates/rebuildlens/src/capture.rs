@@ -265,6 +265,34 @@ pub struct Capture {
     pub task_count: usize,
     pub completeness: Capabilities,
 }
+impl Capture {
+    /// Manifest metadata is untrusted even when the native summary is not read yet.
+    pub fn validate(&self) -> Result<()> {
+        for (field, value, max) in [
+            ("producer.name", self.producer.name.as_str(), 64),
+            ("producer.version", self.producer.version.as_str(), 64),
+            ("adapter.id", self.adapter.id.as_str(), 64),
+            ("tool", self.tool.as_str(), 64),
+            ("toolVersion", self.tool_version.as_str(), MAX_VERSION),
+            ("runId", self.run_id.as_str(), MAX_ID),
+        ] {
+            bounded(field, Some(value), max)?;
+        }
+        ensure!(
+            (1..=MAX_TASKS).contains(&self.task_count),
+            "Capture task count must be 1–{MAX_TASKS}"
+        );
+        ensure!(
+            self.adapter.id == ADAPTER && self.adapter.version == ADAPTER_VERSION,
+            "Unsupported capture adapter"
+        );
+        ensure!(
+            self.tool == "turbo" && self.tool_version.starts_with("2."),
+            "Unsupported capture tool version"
+        );
+        Ok(())
+    }
+}
 
 /// Bounds from the report contract, enforced on every summary before analysis.
 pub const MAX_TASKS: usize = 10_000;
