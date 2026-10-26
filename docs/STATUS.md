@@ -19,7 +19,7 @@ The first source preview implements a useful comparison workflow; the broader im
 
 ## Validation
 
-`pnpm check` runs the Rust unit and property tests, real Turbo adapter capture, contract checks, and the API, trust, capture, recording and capture-folder integration tests. `pnpm check:ui` runs the Playwright journeys: the recorded workflow in both themes, dependency navigation, export, mobile, the live two-summary import, the capture folder picker (both themes, keyboard, pending and failed comparisons, offline reopening) and the project site. Automated axe checks pass on inspected views; this is not comprehensive accessibility certification. CI status is separate from local results.
+Visual baselines run in a pinned container ([visual testing](VISUAL_TESTING.md)), live journeys also run against the packaged binary, and a manual [accessibility record](ACCESSIBILITY.md) accompanies axe. `pnpm check` runs the Rust unit and property tests, real Turbo adapter capture, contract checks, and the API, trust, capture, recording and capture-folder integration tests. `pnpm check:ui` runs the Playwright journeys: the recorded workflow in both themes, dependency navigation, export, mobile, the live two-summary import, the capture folder picker (both themes, keyboard, pending and failed comparisons, offline reopening) and the project site. Automated axe checks pass on inspected views; this is not comprehensive accessibility certification. CI status is separate from local results.
 
 ## Next
 

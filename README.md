@@ -163,7 +163,7 @@ The project site builds to `apps/site/dist` at `/rebuildlens/` (`PAGES_BASE` ove
 
 ## Contributing and engineering
 
-Start with [AGENTS.md](AGENTS.md), the [shared engineering standard](docs/engineering/STANDARD.md), and [tooling decisions](docs/engineering/TOOLING.md). Run `pnpm check`, `pnpm check:ui`, and `pnpm check:security` for the documented PR baseline. Agents submit draft PRs; Andi merges.
+Start with [AGENTS.md](AGENTS.md), the [shared engineering standard](docs/engineering/STANDARD.md), and [tooling decisions](docs/engineering/TOOLING.md). Run `pnpm check`, `pnpm check:ui`, `pnpm test:visual` (Docker; see [visual testing](docs/VISUAL_TESTING.md)) and `pnpm check:security` for the documented PR baseline. Agents submit draft PRs; Andi merges.
 
 ---
 
