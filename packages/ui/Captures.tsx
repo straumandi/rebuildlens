@@ -83,6 +83,10 @@ export function describeCapture(entry: CaptureEntry): {
   return { label: 'Complete', tone: 'good', detail, next: '' };
 }
 
+/** Copied commands must survive folders with spaces; plain paths stay unquoted and readable. */
+const shellQuote = (value: string) =>
+  /^[\w@%+=:,./-]+$/.test(value) ? value : `'${value.replaceAll("'", `'\\''`)}'`;
+
 /**
  * Lists the session's capture folder and compares two chosen bundles. The previous completed
  * comparison stays on screen, labelled, until the new one succeeds.
@@ -224,8 +228,11 @@ export function Captures({
         <div className="capture-hint">
           Record a build into this folder, change something, and record again:
           <code className="command-line">
-            rebuildlens record --output {list.data?.folder ?? 'captures'}/before.capture --trust --
-            pnpm turbo run build
+            rebuildlens record --output{' '}
+            {shellQuote(
+              `${list.data?.folder ?? 'captures'}/${ready.length === 1 ? 'after' : 'before'}.capture`,
+            )}{' '}
+            --trust -- pnpm turbo run build
           </code>
           Then select <strong>Refresh list</strong>.
         </div>
