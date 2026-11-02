@@ -5,6 +5,7 @@ export default defineConfig({
   snapshotPathTemplate: '{testDir}/__screenshots__/{arg}{ext}',
   forbidOnly: true,
   retries: 0,
+  globalTimeout: 20 * 60_000,
   workers: 1,
   timeout: 180_000,
   reporter: [['list']],
