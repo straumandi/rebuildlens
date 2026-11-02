@@ -110,8 +110,15 @@ pub fn create(summary: &Path, output: &Path) -> Result<Manifest> {
 
 /// Parses a manifest without checking the summary it describes.
 pub fn read_manifest(path: &Path) -> Result<Manifest> {
-    serde_json::from_slice(&read_limited(path, MANIFEST_MAX, "Manifest")?)
-        .context("The manifest is unreadable or uses an unsupported format")
+    let manifest: Manifest = serde_json::from_slice(&read_limited(path, MANIFEST_MAX, "Manifest")?)
+        .context("The manifest is unreadable or uses an unsupported format")?;
+    if let Some(capture) = &manifest.capture {
+        capture.validate()?;
+    }
+    if let Some(recording) = &manifest.recording {
+        recording.validate()?;
+    }
+    Ok(manifest)
 }
 
 /// Reads a bundle and returns its native summary after checking that the manifest is present,
@@ -126,9 +133,6 @@ pub fn open(dir: &Path) -> Result<(Manifest, Value)> {
     }
     let manifest = read_manifest(&manifest_path)
         .with_context(|| format!("Capture {shown} has an unreadable manifest"))?;
-    if let Some(recording) = &manifest.recording {
-        recording.validate()?;
-    }
     let (Some(stored), Some(native_bytes)) = (&manifest.capture, manifest.native_bytes) else {
         let status = manifest
             .recording
@@ -151,11 +155,6 @@ pub fn open(dir: &Path) -> Result<(Manifest, Value)> {
         bytes.len() as u64 == native_bytes,
         "Capture {shown} was modified: its summary has {} bytes, the manifest recorded {native_bytes}",
         bytes.len(),
-    );
-    ensure!(
-        stored.producer.name.encode_utf16().count() <= 64
-            && stored.producer.version.encode_utf16().count() <= 64,
-        "Capture producer metadata exceeds64 characters"
     );
     let value: Value = serde_json::from_slice(&bytes)?;
     let described = capture::describe(&value)?;

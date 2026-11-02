@@ -109,7 +109,7 @@ async fn main() -> std::process::ExitCode {
         Ok(code) => std::process::ExitCode::from(code),
         Err(e) => {
             eprintln!(
-                "\n  RebuildLens couldn't compare these builds.\n\n  {}\n",
+                "\n  RebuildLens couldn't complete this request.\n\n  {}\n",
                 safe(&format!("{e:#}"))
             );
             std::process::ExitCode::from(2)
@@ -255,7 +255,18 @@ async fn run(cli: Cli) -> Result<u8> {
                 .map(|t| safe(&t.id))
                 .collect();
             if let Some(path) = output {
-                write_report(&report, &path, html)?;
+                let shown = safe(&path.display().to_string());
+                write_report(&report, &path, html).map_err(|e| {
+                    let exists = e.downcast_ref::<std::io::Error>().map(std::io::Error::kind)
+                        == Some(std::io::ErrorKind::AlreadyExists);
+                    if exists {
+                        anyhow::anyhow!(
+                            "The builds were compared, but {shown} already exists. Existing files are never replaced; choose a new --output path."
+                        )
+                    } else {
+                        e.context(format!("The builds were compared, but the report could not be saved to {shown}"))
+                    }
+                })?;
             }
             if json {
                 println!("{}", serde_json::to_string_pretty(&report)?)

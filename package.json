@@ -25,7 +25,7 @@
     "check:security": "node tools/check-security.mjs",
     "package": "node tools/package.mjs",
     "smoke:package": "node tools/smoke-package.mjs",
-    "test:adapter": "node scripts/record-demo.mjs --check",
+    "test:adapter": "node scripts/record-demo.mjs --check && node scripts/test-turbo-semantics.mjs",
     "evidence:next": "node scripts/next-feasibility.mjs",
     "test:visual": "node tools/visual.mjs",
     "test:packaged-ui": "node tools/packaged-ui.mjs"
@@ -33,10 +33,10 @@
   "dependencies": {
     "@radix-ui/react-dialog": "1.3.1",
     "@radix-ui/react-slot": "1.5.0",
-    "@tanstack/react-query": "5.104.3",
+    "@tanstack/react-query": "5.104.5",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
-    "lucide-react": "1.57.0",
+    "lucide-react": "1.61.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tailwind-merge": "3.7.0"

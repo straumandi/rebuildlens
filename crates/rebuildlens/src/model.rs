@@ -259,6 +259,11 @@ fn status(v: Option<&Value>) -> CacheStatus {
         _ => CacheStatus::Unknown,
     }
 }
+fn edge_set(value: &Value) -> Option<BTreeSet<Option<&str>>> {
+    value
+        .as_array()
+        .map(|edges| edges.iter().map(Value::as_str).collect())
+}
 fn changed_map(a: &Value, b: &Value, key: &str, kind: DifferenceKind, out: &mut Vec<Difference>) {
     if key == "inputs" && (!capture::inputs_present(&a[key]) || !capture::inputs_present(&b[key])) {
         return;
@@ -364,7 +369,10 @@ pub fn analyze_evidence(before: Evidence, after: Evidence) -> Result<Report> {
             ));
         }
     }
-    let global_changed = a["globalCacheInputs"] != b["globalCacheInputs"];
+    // Absent global metadata is unavailable, not a difference.
+    let global_changed = a["globalCacheInputs"].is_object()
+        && b["globalCacheInputs"].is_object()
+        && a["globalCacheInputs"] != b["globalCacheInputs"];
     if global_changed {
         warnings.push("Global cache metadata differs. Environment values and command text are deliberately omitted from this report; inspect original summaries locally.".into());
     }
@@ -383,6 +391,7 @@ pub fn analyze_evidence(before: Evidence, after: Evidence) -> Result<Report> {
         let b = bv.unwrap_or(&Value::Null);
         let t = bv.or(av).unwrap();
         let mut changes = Vec::new();
+        let mut task_warnings = Vec::new();
         changed_map(a, b, "inputs", DifferenceKind::File, &mut changes);
         let paired = av.is_some() && bv.is_some();
         // Fingerprints and definitions are compared only when both builds recorded them.
@@ -444,7 +453,13 @@ pub fn analyze_evidence(before: Evidence, after: Evidence) -> Result<Report> {
             .collect();
         let changed_dependencies: Vec<String> = dependencies
             .iter()
-            .filter(|id| changed_ids.contains(*id))
+            .filter(|dep| {
+                **dep != id
+                    && changed_ids.contains(*dep)
+                    && a["dependencies"].as_array().is_some_and(|edges| {
+                        edges.iter().any(|edge| edge.as_str() == Some(dep.as_str()))
+                    })
+            })
             .cloned()
             .collect();
         let before_status = status(av);
@@ -537,9 +552,28 @@ pub fn analyze_evidence(before: Evidence, after: Evidence) -> Result<Report> {
             )
         };
         if paired && !inputs_known {
-            warnings.push(format!(
+            task_warnings.push(format!(
                 "{id}: file fingerprints unavailable in one or both summaries."
             ));
+        }
+        if paired && !hashes_known {
+            task_warnings.push(format!(
+                "{id}: task hash unavailable in one or both summaries."
+            ));
+        }
+        if after_status == CacheStatus::Hit
+            && b["execution"]["exitCode"]
+                .as_i64()
+                .is_some_and(|code| code != 0)
+        {
+            task_warnings.push(format!("{id}: native HIT conflicts with nonzero execution metadata; inspect the original summary."));
+        }
+        // Edge order is not topology; compare as sets, keeping invalid entries distinct.
+        if paired && edge_set(&a["dependencies"]) != edge_set(&b["dependencies"]) {
+            task_warnings.push(format!("{id}: dependency topology differs; only persistent captured edges support upstream links."));
+        }
+        if !task_warnings.is_empty() {
+            warnings.push(task_warnings.join(" "));
         }
         tasks.push(Task {
             id,
@@ -848,6 +882,167 @@ mod tests {
             let r = analyze(pair(a.clone(), a)).unwrap();
             assert_eq!(r.before.duration_ms, None);
             assert_eq!(r.tasks[0].duration_ms, None);
+        }
+    }
+    #[test]
+    fn known_input_change_explains_a_miss_but_a_missing_hash_stays_visible() {
+        let a = summary("a", "x", "MISS");
+        let mut b = summary("b", "y", "MISS");
+        b["tasks"][0].as_object_mut().unwrap().remove("hash");
+        let r = analyze(pair(a, b)).unwrap();
+        let task = &r.tasks[0];
+        assert_eq!(task.rule, Rule::ChangedInput);
+        assert_eq!(task.after_hash, None);
+        assert!(task.changed_dependencies.is_empty());
+        assert!(
+            r.warnings
+                .iter()
+                .any(|w| w.contains("web#build: task hash unavailable"))
+        );
+        assert!(
+            r.warnings
+                .iter()
+                .any(|w| w.starts_with("Second build: task hashes are"))
+        );
+    }
+    #[test]
+    fn missing_values_never_become_changed_values_or_keys() {
+        for field in ["inputs", "hash"] {
+            // Equal input maps isolate the gap; a known paired input change would still show.
+            let a = summary("a", "x", "HIT");
+            let mut b = summary("b", "x", "MISS");
+            b["tasks"][0].as_object_mut().unwrap().remove(field);
+            assert_eq!(
+                analyze(pair(a, b)).unwrap().tasks[0].rule,
+                Rule::MissingEvidence
+            );
+        }
+        let mut a = summary("a", "x", "HIT");
+        let mut b = summary("a", "x", "MISS");
+        a["tasks"][0]["hashOfExternalDependencies"] = json!("dependency-fingerprint");
+        a["tasks"][0]["resolvedTaskDefinition"] = json!({"cache":true});
+        b["tasks"][0]["inputs"] = json!({"src/a.ts": null});
+        let r = analyze(pair(a, b)).unwrap();
+        assert_eq!(r.tasks[0].rule, Rule::MissingEvidence);
+        assert!(r.tasks[0].changes.is_empty());
+    }
+    #[test]
+    fn native_hit_wins_over_changed_metadata_and_surfaces_contradictions() {
+        let a = summary("a", "x", "MISS");
+        let mut b = summary("b", "y", "HIT");
+        b["tasks"][0]["execution"]["exitCode"] = json!(7);
+        let r = analyze(pair(a, b)).unwrap();
+        assert_eq!(r.tasks[0].rule, Rule::Reused);
+        assert_eq!(r.tasks[0].changes.len(), 1);
+        assert!(r.warnings.iter().any(|w| w.contains("conflicts")));
+    }
+    #[test]
+    fn incomplete_cancelled_execution_is_unknown_and_failed_execution_is_distinct() {
+        let a = summary("a", "x", "MISS");
+        let mut b = a.clone();
+        b["tasks"][0]["execution"]
+            .as_object_mut()
+            .unwrap()
+            .remove("exitCode");
+        assert_eq!(
+            analyze(pair(a.clone(), b.clone())).unwrap().tasks[0].rule,
+            Rule::Unknown
+        );
+        b["tasks"][0]["execution"]["exitCode"] = json!(1);
+        assert_eq!(analyze(pair(a, b)).unwrap().tasks[0].rule, Rule::Failed);
+    }
+    #[test]
+    fn graph_links_require_two_known_hashes_and_a_persistent_nonself_edge() {
+        for (prior_hash, persistent) in [(None, true), (Some("a"), false), (Some("a"), true)] {
+            let mut a = summary("web-a", "x", "MISS");
+            let mut b = summary("web-b", "x", "MISS");
+            let mut upstream = a["tasks"][0].clone();
+            upstream["taskId"] = json!("lib#build");
+            upstream["hash"] = prior_hash.map_or(Value::Null, |s| json!(s));
+            a["tasks"].as_array_mut().unwrap().push(upstream.clone());
+            upstream["hash"] = json!("b");
+            b["tasks"].as_array_mut().unwrap().push(upstream);
+            // The self-edge is captured in both builds so it is not a topology change.
+            if persistent {
+                a["tasks"][0]["dependencies"] = json!(["lib#build", "web#build"]);
+            }
+            b["tasks"][0]["dependencies"] = json!(["lib#build", "web#build"]);
+            let r = analyze(pair(a, b)).unwrap();
+            let web = r.tasks.iter().find(|t| t.id == "web#build").unwrap();
+            assert_eq!(
+                web.rule,
+                match (prior_hash, persistent) {
+                    // A new edge is a visible topology difference, never an upstream link.
+                    (_, false) => Rule::ChangedMetadata,
+                    (Some(_), true) => Rule::UpstreamLink,
+                    (None, true) => Rule::ChangedKey,
+                }
+            );
+            assert!(!web.changed_dependencies.contains(&web.id));
+        }
+    }
+    #[test]
+    fn reordered_dependency_edges_are_not_a_topology_change() {
+        let mut a = summary("a", "x", "MISS");
+        let mut b = summary("a", "x", "MISS");
+        a["tasks"][0]["dependencies"] = json!(["lib#build", "ui#build"]);
+        b["tasks"][0]["dependencies"] = json!(["ui#build", "lib#build"]);
+        let r = analyze(pair(a.clone(), b)).unwrap();
+        assert!(!r.warnings.iter().any(|w| w.contains("topology differs")));
+        let mut added = a.clone();
+        added["tasks"][0]["dependencies"] = json!(["lib#build", "ui#build", "api#build"]);
+        let r = analyze(pair(a, added)).unwrap();
+        assert!(r.warnings.iter().any(|w| w.contains("topology differs")));
+    }
+    #[test]
+    fn ordering_is_deterministic_for_reordered_input_tasks_and_cycles() {
+        let mut a = summary("a", "x", "MISS");
+        let mut t = a["tasks"][0].clone();
+        t["taskId"] = json!("a#build");
+        a["tasks"].as_array_mut().unwrap().push(t);
+        a["tasks"][0]["dependencies"] = json!(["a#build"]);
+        a["tasks"][1]["dependencies"] = json!(["web#build"]);
+        let mut reversed = a.clone();
+        reversed["tasks"].as_array_mut().unwrap().reverse();
+        let r1 = analyze(pair(a.clone(), a)).unwrap();
+        let r2 = analyze(pair(reversed.clone(), reversed)).unwrap();
+        assert_eq!(
+            serde_json::to_value(r1).unwrap(),
+            serde_json::to_value(r2).unwrap()
+        );
+    }
+    #[test]
+    fn reversed_timestamps_are_unavailable_not_zero_cost() {
+        let a = summary("a", "x", "MISS");
+        let mut b = a.clone();
+        b["execution"] = json!({"startTime":10,"endTime":1});
+        b["tasks"][0]["execution"]["startTime"] = json!(10);
+        b["tasks"][0]["execution"]["endTime"] = json!(1);
+        let report = analyze(pair(a, b)).unwrap();
+        assert_eq!(report.after.duration_ms, None);
+        assert_eq!(report.tasks[0].duration_ms, None);
+    }
+    proptest::proptest! {
+        #[test]
+        fn missing_fingerprints_never_explain_a_miss(hash in "[a-z0-9]{1,32}", input in "[a-z0-9]{1,32}", remove_hash in proptest::bool::ANY) {
+            let a = summary(&hash, &input, "HIT");
+            let mut b = summary("new", &input, "MISS");
+            b["tasks"][0].as_object_mut().unwrap().remove(if remove_hash { "hash" } else { "inputs" });
+            proptest::prop_assert_eq!(analyze(pair(a, b)).unwrap().tasks[0].rule, Rule::MissingEvidence);
+        }
+        #[test]
+        fn native_hits_survive_arbitrary_nonempty_metadata(hash in "[a-z0-9]{1,32}", input in "[a-z0-9]{1,32}") {
+            let a = summary("old", "old", "MISS");
+            let b = summary(&hash, &input, "HIT");
+            proptest::prop_assert_eq!(analyze(pair(a, b)).unwrap().tasks[0].rule, Rule::Reused);
+        }
+        #[test]
+        fn omitted_commands_environment_and_metadata_do_not_leak(secret in "secret-[A-Za-z0-9]{12,30}") {
+            let a = summary("old", "old", "MISS"); let mut b = summary("new", "new", "MISS");
+            b["tasks"][0]["environmentVariables"] = json!({"TOKEN": secret});
+            b["tasks"][0]["command"] = json!(secret);
+            b["tasks"][0]["resolvedTaskDefinition"] = json!({"secret": secret});
+            proptest::prop_assert!(!serde_json::to_string(&analyze(pair(a, b)).unwrap()).unwrap().contains(&secret));
         }
     }
     #[test]

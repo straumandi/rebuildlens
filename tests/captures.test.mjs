@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import {
@@ -153,6 +153,95 @@ test('compare exits 0 on normal misses and 1 only for an explicit --fail-on poli
   assert.equal(cli('compare', ...pair, '--fail-on', 'sometimes').status, 2);
   const invalid = cli('compare', 'fixtures/turbo/before.json', 'package.json', '--fail-on', 'none');
   assert.equal(invalid.status, 2);
+});
+
+test('invalid manifest metadata is isolated and long Unicode reasons stay within the API contract', async () => {
+  const dir = await folder();
+  const original = JSON.parse(await readFile(path.join(dir, 'before/manifest.json'), 'utf8'));
+  for (const [name, mutate] of [
+    [
+      'producer',
+      (m) => {
+        m.capture.producer.name = 'x'.repeat(65);
+      },
+    ],
+    [
+      'adapter',
+      (m) => {
+        m.capture.adapter.version = 2;
+      },
+    ],
+    [
+      'tasks',
+      (m) => {
+        m.capture.taskCount = 0;
+      },
+    ],
+    [
+      'run-id',
+      (m) => {
+        m.capture.runId = '😀'.repeat(513);
+      },
+    ],
+  ]) {
+    const manifest = structuredClone(original);
+    mutate(manifest);
+    await mkdir(path.join(dir, name));
+    await writeFile(path.join(dir, name, 'manifest.json'), JSON.stringify(manifest));
+  }
+  const empty = JSON.parse(await readFile(path.join(dir, 'cancelled/manifest.json'), 'utf8'));
+  empty.missingReason = '😀'.repeat(1100);
+  await writeFile(path.join(dir, 'cancelled/manifest.json'), JSON.stringify(empty));
+  await mkdir(path.join(dir, 'symlinked-manifest'));
+  await symlink(
+    path.join(dir, 'before/manifest.json'),
+    path.join(dir, 'symlinked-manifest/manifest.json'),
+  );
+  const s = await open(dir);
+  try {
+    const response = await s.request('/captures');
+    assert.equal(response.status, 200);
+    const list = valid(validateCaptureList, response.body);
+    assert.deepEqual(
+      list.entries.filter((e) => e.state.state === 'ready').map((e) => e.id),
+      ['after', 'before'],
+    );
+    for (const id of ['producer', 'adapter', 'tasks', 'run-id', 'symlinked-manifest'])
+      assert.equal(list.entries.find((e) => e.id === id).state.state, 'invalid');
+    assert.equal(
+      JSON.stringify(list).includes(dir),
+      false,
+      'invalid entry errors keep absolute paths private',
+    );
+    assert.ok(list.entries.find((e) => e.id === 'cancelled').state.reason.length <= 1024);
+    const compared = await s.request('/captures/compare', {
+      method: 'POST',
+      body: JSON.stringify({ before: 'symlinked-manifest', after: 'after' }),
+    });
+    assert.equal(compared.status, 422);
+    assert.equal(JSON.stringify(valid(validateApiError, compared.body)).includes(dir), false);
+  } finally {
+    await s.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('miss policy excludes tasks without a matching observed before outcome', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'rebuildlens-policy-'));
+  try {
+    const before = JSON.parse(await readFile('fixtures/turbo/before.json', 'utf8'));
+    before.tasks = before.tasks.filter((t) => t.taskId !== '@fixture/shared#build');
+    const file = path.join(dir, 'before.json');
+    await writeFile(file, JSON.stringify(before));
+    const result = cli('compare', file, 'fixtures/turbo/after.json', '--json', '--fail-on', 'miss');
+    assert.equal(result.status, 1, result.stderr);
+    const report = valid(validateReport, JSON.parse(result.stdout));
+    assert.equal(report.tasks.find((t) => t.id === '@fixture/shared#build').rule, 'unmatched');
+    assert.match(result.stderr, /matched 3 task\(s\)/);
+    assert.doesNotMatch(result.stderr, /@fixture\/shared#build/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test('open refuses a missing folder or a file', () => {

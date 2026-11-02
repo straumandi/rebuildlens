@@ -118,14 +118,15 @@ async fn captures_list(State(s): State<Session>) -> Result<Json<CaptureList>, Re
     let Some(folder) = s.captures else {
         return Ok(Json(CaptureList::none()));
     };
-    tokio::task::spawn_blocking(move || catalog::list(&folder))
+    let read_folder = Arc::clone(&folder);
+    tokio::task::spawn_blocking(move || catalog::list(&read_folder))
         .await
         .map_err(|e| rejection(StatusCode::INTERNAL_SERVER_ERROR, e))?
         .map(Json)
         .map_err(|e| {
             rejection(
                 StatusCode::UNPROCESSABLE_ENTITY,
-                crate::safe(&format!("{e:#}")),
+                catalog::display_error(&e, &folder),
             )
         })
 }
@@ -141,9 +142,10 @@ async fn compare_captures(
             "This session has no capture folder. Start it with `rebuildlens open <folder>`.",
         )
     })?;
+    let read_folder = Arc::clone(&folder);
     tokio::task::spawn_blocking(move || {
         let evidence = |id: &str| -> Result<crate::model::Evidence> {
-            let (manifest, summary) = crate::bundle::open(&catalog::resolve(&folder, id)?)
+            let (manifest, summary) = crate::bundle::open(&catalog::resolve(&read_folder, id)?)
                 .with_context(|| format!("Capture {id} cannot be compared"))?;
             Ok(crate::model::Evidence {
                 summary,
@@ -156,11 +158,10 @@ async fn compare_captures(
     .map_err(|e| rejection(StatusCode::INTERNAL_SERVER_ERROR, e))?
     .map(Json)
     .map_err(|e| {
-        let mut message = crate::safe(&format!("{e:#}"));
-        if message.encode_utf16().count() > 4000 {
-            message = message.chars().take(3900).collect::<String>() + "…";
-        }
-        rejection(StatusCode::UNPROCESSABLE_ENTITY, message)
+        rejection(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            catalog::display_error(&e, &folder),
+        )
     })
 }
 /// Comparison bodies above this size are refused before parsing, matching the CLI file limit.

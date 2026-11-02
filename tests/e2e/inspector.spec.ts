@@ -309,6 +309,47 @@ async function captureFolder() {
   );
   return dir;
 }
+
+test('refreshing captures preserves unavailable selections explicitly and blocks stale IDs', async ({
+  page,
+}) => {
+  const dir = await captureFolder();
+  const created = spawnSync('target/debug/rebuildlens', [
+    'capture',
+    'fixtures/turbo/after.json',
+    '--output',
+    path.join(dir, 'third'),
+  ]);
+  expect(created.status).toBe(0);
+  const s = await session(['open', dir, '--no-browser']);
+  try {
+    await page.goto(s.url);
+    const before = page.getByLabel('Before build');
+    const after = page.getByLabel('After build');
+    await before.selectOption('before');
+    await after.selectOption('after');
+    await rm(path.join(dir, 'before'), { recursive: true });
+    await page.getByRole('button', { name: 'Refresh list' }).click();
+    await expect(
+      page.getByText(
+        'A selected capture is no longer available. Choose two captures from the refreshed list.',
+      ),
+    ).toBeVisible();
+    await expect(before).toHaveValue('before');
+    await expect(before.locator('option:checked')).toHaveText('before · no longer available');
+    await expect(page.getByRole('button', { name: /Compare captures/ })).toBeDisabled();
+    await before.selectOption('third');
+    await expect(page.getByRole('button', { name: /Compare captures/ })).toBeEnabled();
+    const request = page.waitForRequest('**/api/captures/compare');
+    await page.getByRole('button', { name: /Compare captures/ }).click();
+    expect((await request).postDataJSON()).toEqual({ before: 'third', after: 'after' });
+    await expect(page.getByText('Compared third → after', { exact: false })).toBeVisible();
+    await audit(page);
+  } finally {
+    await s.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
 for (const theme of ['light', 'dark'] as const) {
   test(`capture folder: choose, compare, keep the previous result while pending, reopen offline (${theme}) @live`, async ({
     page,

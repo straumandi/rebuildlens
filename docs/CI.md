@@ -18,11 +18,11 @@ Reports contain task identity, cache status, hashes, input paths and fingerprint
 
 `--fail-on` chooses the policy; the default is `none`.
 
-| Policy       | Fails when                                                           |
-| ------------ | -------------------------------------------------------------------- |
-| `none`       | Never (default).                                                     |
-| `regression` | A task that was reused (`HIT`) in the first build executed (`MISS`). |
-| `miss`       | Any task executed (`MISS`) in the second build.                      |
+| Policy       | Fails when                                                                                                  |
+| ------------ | ----------------------------------------------------------------------------------------------------------- |
+| `none`       | Never (default).                                                                                            |
+| `regression` | A task that was reused (`HIT`) in the first build executed (`MISS`).                                        |
+| `miss`       | A matched task with a known successful before outcome (`HIT`/`MISS`) executed (`MISS`) in the second build. |
 
 Unmatched tasks, failed tasks and unknown cache statuses never match a policy: missing evidence is not treated as a regression.
 
@@ -52,11 +52,13 @@ jobs:
         run: |
           curl -fsSLO "https://github.com/OWNER/rebuildlens/releases/download/v0.1.0/rebuildlens-0.1.0-x86_64-unknown-linux-gnu.tar.gz"
           curl -fsSLO "https://github.com/OWNER/rebuildlens/releases/download/v0.1.0/rebuildlens-0.1.0-x86_64-unknown-linux-gnu.SHA256SUMS"
+          curl -fsSLO "https://github.com/OWNER/rebuildlens/releases/download/v0.1.0/rebuildlens-0.1.0-x86_64-unknown-linux-gnu.cdx.json"
           sha256sum -c rebuildlens-0.1.0-x86_64-unknown-linux-gnu.SHA256SUMS
           tar -xzf rebuildlens-0.1.0-x86_64-unknown-linux-gnu.tar.gz
           echo "$PWD/rebuildlens-0.1.0-x86_64-unknown-linux-gnu/bin" >> "$GITHUB_PATH"
       - name: Build the base commit
         run: |
+          mkdir -p "$RUNNER_TEMP/captures"
           git checkout --quiet "${{ github.event.pull_request.base.sha }}"
           pnpm install --frozen-lockfile
           rebuildlens record --output "$RUNNER_TEMP/captures/base" --trust -- pnpm turbo run build

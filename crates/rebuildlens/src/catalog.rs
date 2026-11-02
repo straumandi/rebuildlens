@@ -75,9 +75,21 @@ pub struct CompareCaptures {
 
 fn clipped(mut text: String) -> String {
     if text.encode_utf16().count() > 1024 {
-        text = text.chars().take(1000).collect::<String>() + "…";
+        let mut used = 0;
+        text = text
+            .chars()
+            .take_while(|c| {
+                used += c.len_utf16();
+                used <= 1023
+            })
+            .collect::<String>()
+            + "…";
     }
     crate::safe(&text)
+}
+/// Filesystem causes remain useful without exposing the session's absolute folder.
+pub fn display_error(error: &anyhow::Error, folder: &Path) -> String {
+    clipped(format!("{error:#}").replace(folder.to_string_lossy().as_ref(), "<capture folder>"))
 }
 fn describe(dir: &Path) -> CaptureState {
     let manifest = dir.join(bundle::MANIFEST);
@@ -86,12 +98,7 @@ fn describe(dir: &Path) -> CaptureState {
             error: "No manifest.json: the capture was interrupted or is not a RebuildLens capture. Record it again.".into(),
         };
     }
-    let parsed = bundle::read_manifest(&manifest).and_then(|m: Manifest| {
-        if let Some(recording) = &m.recording {
-            recording.validate()?;
-        }
-        Ok(m)
-    });
+    let parsed = bundle::read_manifest(&manifest);
     match parsed {
         Ok(Manifest {
             capture: Some(capture),
@@ -111,7 +118,7 @@ fn describe(dir: &Path) -> CaptureState {
             reason: clipped(missing_reason.unwrap_or_else(|| "No reason was recorded.".into())),
         },
         Err(error) => CaptureState::Invalid {
-            error: clipped(format!("{error:#}")),
+            error: display_error(&error, dir),
         },
     }
 }

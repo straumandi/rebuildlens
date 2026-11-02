@@ -1,6 +1,6 @@
 # RebuildLens implementation plan
 
-Status: the first source preview is implemented. See [STATUS.md](STATUS.md) for shipped capabilities, validation, and limits. This document preserves the broader target design; unimplemented interfaces below remain proposed.
+Status: a packaged preview (comparison, recording, capture picker, CI policy, release archives) is implemented on main; no release is published. See [STATUS.md](STATUS.md) for shipped capabilities, validation and limits. This document preserves the broader target design; unimplemented interfaces below remain proposed.
 
 ## 1. Product contract
 

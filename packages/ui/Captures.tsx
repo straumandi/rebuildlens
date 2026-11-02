@@ -134,11 +134,13 @@ export function Captures({
   const blocker =
     ready.length < 2
       ? 'This folder needs two comparable captures. Record or capture another build.'
-      : before === after
-        ? 'Choose two different captures.'
-        : versions[0] && versions[1] && versions[0] !== versions[1]
-          ? `These captures used different Turbo versions (${versions[0]} and ${versions[1]}). Choose captures recorded with the same version.`
-          : '';
+      : !pick(before) || !pick(after)
+        ? 'A selected capture is no longer available. Choose two captures from the refreshed list.'
+        : before === after
+          ? 'Choose two different captures.'
+          : versions[0] && versions[1] && versions[0] !== versions[1]
+            ? `These captures used different Turbo versions (${versions[0]} and ${versions[1]}). Choose captures recorded with the same version.`
+            : '';
   const compare = async () => {
     const label = `${before} → ${after}`;
     setBusy(true);
@@ -164,6 +166,11 @@ export function Captures({
     <label className="capture-select">
       <span>{label}</span>
       <select value={value} onChange={(e) => set(e.target.value)} disabled={busy}>
+        {!pick(value) && (
+          <option value={value} disabled>
+            {value ? `${value} · no longer available` : 'Choose a capture'}
+          </option>
+        )}
         {ready.map((e) => (
           <option key={e.id} value={e.id}>
             {e.id} · {describeCapture(e).label}
