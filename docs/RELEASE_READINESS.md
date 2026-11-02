@@ -11,7 +11,7 @@ visibility, release, package or Pages change was made. Every step in
 
 | Area                    | State                                                                                                                                                  |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Launch issues           | **Not ready.** Checked 3 November 2026. Open: #11 (PR #46 in review), #14 (PR #43 in review), #15 (this checklist). #4, #5, #6, #9 and #12 are closed |
+| Launch issues           | **Not ready.** Checked 3 November 2026. Open: #11 (PR #46 in review), #14 (PR #43 in review), #15 (this checklist). #4, #5, #6, #9 and #12 are closed  |
 | Required PR gate        | Ruleset "Protect main" active: PR required, `quality-gate` check required, review threads resolved, no deletion or force push                          |
 | Secrets in history      | None found by pattern scan; full `gitleaks git` history scan **pending** (see below)                                                                   |
 | Personal data           | **Owner decision:** an institutional e-mail address is the author of 39 commits                                                                        |
