@@ -15,8 +15,7 @@ one with the pinned checkout toolchain.
 | Contributor toolchain  | Rust 1.99.1, pnpm 11.25.0, Node 22.16+; exact check versions in the [release record](RELEASE_CHECK_RECORD.md)                                      | Lockfiles are authoritative; use frozen installs                                                                                       |
 | Browser                | Pinned Playwright Chromium/axe journeys, both themes, keyboard and mobile layouts                                                                  | Automated axe checks are not an accessibility certification                                                                            |
 
-Stricter explanation invariants (#9) are still in review and are not in this
-preview. Read the documentation shipped with the version you actually run.
+Read the documentation shipped with the version you actually run.
 
 ## Symptoms and next steps
 

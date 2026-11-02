@@ -11,3 +11,13 @@ test('an unknown compatibility selection fails before running an empty matrix', 
   assert.match(r.stderr, /Unknown --only combination: pnpm:0.0.0/);
   assert.equal(r.stdout, '');
 });
+
+test('a selection flag without a value fails instead of running the whole matrix', () => {
+  const r = spawnSync(process.execPath, ['scripts/compat-matrix.mjs', '--only'], {
+    encoding: 'utf8',
+    timeout: 10_000,
+  });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /--only needs a value/);
+  assert.equal(r.stdout, '');
+});

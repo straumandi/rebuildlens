@@ -16,7 +16,11 @@ import { validateReport } from '../packages/contracts/generated/validators.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const bin = path.join(root, 'target/debug/rebuildlens');
-const arg = (name) => process.argv[process.argv.indexOf(name) + 1];
+const arg = (name) => {
+  const value = process.argv[process.argv.indexOf(name) + 1];
+  assert.ok(value && !value.startsWith('--'), `${name} needs a value`);
+  return value;
+};
 const outFile = process.argv.includes('--out') ? path.resolve(arg('--out')) : null;
 const only = process.argv.includes('--only') ? arg('--only') : null;
 // Exact versions tested. Turbo versions outside this list are reported as unverified.
@@ -348,6 +352,7 @@ async function combination({ pm, turbo }, results) {
       tasks.length,
       'every task matched after relocation',
     );
+    for (const x of relocation.report.tasks) assert.notEqual(x.rule, 'unmatched', x.id);
     // 5. A common misconfiguration: the Next.js static export folder is neither a declared
     // output nor ignored, so each build's output becomes the next build's input.
     await writeFile(path.join(dir, '.gitignore'), 'node_modules\n.turbo\n.next\ndist\n');
