@@ -26,6 +26,7 @@ const matrix = [
   { pm: 'npm', turbo: '2.11.10' },
   { pm: 'pnpm', turbo: '2.11.10' },
 ].filter((m) => !only || `${m.pm}:${m.turbo}` === only);
+assert.ok(matrix.length > 0, `Unknown --only combination: ${only}`);
 const versions = { next: '16.4.3', react: '19.3.1', vite: '7.3.7', plugin: '5.2.0', ts: '5.9.3' };
 const env = {
   ...process.env,
@@ -256,6 +257,7 @@ function compare(before, after, store, label) {
       encoding: 'utf8',
       env,
       maxBuffer: 64 << 20,
+      timeout: 60_000,
     },
   );
   assert.equal(r.status, 0, `${label}: ${r.stderr}`);
