@@ -27,6 +27,6 @@ refresh it for each release candidate instead of copying old results. The broade
 
 ## Next
 
-Release work still open: conservative explanation invariants (#9, open PR #27), release-quality UI states and visual baselines (#11), additional Turbo versions on real Next.js/React/Node layouts (#14), remaining trust/contract hardening (#4, #5), the published-binary gates (#6) and the owner-operated publication checklist (#15; see [release readiness](RELEASE_READINESS.md)). Later: Nx and Gradle adapters and runtime-cache diagnostics (#16–#18). Do not equate task-cache evidence with inner framework cache behavior.
+Release work still open: release-quality UI states and visual baselines (#11), additional Turbo versions on real Next.js/React/Node layouts (#14) and the owner-operated publication checklist (#15; see [release readiness](RELEASE_READINESS.md)). Later: Nx and Gradle adapters and runtime-cache diagnostics (#16–#18). Do not equate task-cache evidence with inner framework cache behavior.
 
 No release, package or Pages publication has been performed; the repository stays private until Andi decides otherwise.
