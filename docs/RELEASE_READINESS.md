@@ -82,8 +82,11 @@ the tagged commit with its CI runs and both platforms' smoke results.
 Each step needs Andi's explicit go-ahead. Stop at the first failure.
 
 1. **Finish the open launch issues** listed above, or record an explicit scope decision.
-2. **Decide prerequisites:** a verified private security route (then update SECURITY.md,
-   SUPPORT.md, CODE_OF_CONDUCT.md); the author e-mail; the site audience and Pages plan.
+2. **Prerequisites (owner decisions of 3 November 2026):** security route: GitHub
+   private vulnerability reporting, enabled and verified in step 7; author e-mail:
+   rewrite authorship to `straumandi@gmail.com` before the visibility change, after every
+   open PR merges and with a force push only Andi starts (new commits already use it);
+   site: GitHub Pages, published only after the repository is public (step 9).
 3. **History scan** with `gitleaks git --redact`; rotate anything real.
 4. **Release PR** per [releasing](RELEASING.md#release-procedure-owner): version,
    changelog, release check record section; merge through the gate.
@@ -93,6 +96,8 @@ Each step needs Andi's explicit go-ahead. Stop at the first failure.
 6. **Draft release:** run it again with `publish` checked and review the draft.
 7. **Visibility:** change the repository to public; confirm description and topics. Do
    not change visibility to work around a Pages limitation.
+   Then enable private vulnerability reporting (Settings → Security) and send a test
+   report from a second account; record receipt in SECURITY.md before announcing.
 8. **Publish the release.**
 9. **Pages:** select GitHub Actions as the source and run the manual site workflow with
    `publish_site=true` ([publishing](PUBLISHING.md)).

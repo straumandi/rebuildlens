@@ -13,6 +13,11 @@ explicit public-release blocker, not evidence that a nonexistent route is
 monitored. Do not rely on `/security/advisories/new` until a maintainer has
 verified it.
 
+**Decided route (owner, 3 November 2026):** GitHub private vulnerability reporting.
+GitHub offers it only for public repositories, so it is enabled right after the
+visibility change and verified from a second account before the release is announced.
+Until that check passes, no route is verified.
+
 Existing collaborators should contact the owner through an already established
 private channel and share a minimal description first, without credentials or
 customer data. This document does not invent a contact address, promise response
