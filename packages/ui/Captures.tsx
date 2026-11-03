@@ -83,6 +83,10 @@ export function describeCapture(entry: CaptureEntry): {
   return { label: 'Complete', tone: 'good', detail, next: '' };
 }
 
+/** Copied commands must survive folders with spaces; plain paths stay unquoted and readable. */
+const shellQuote = (value: string) =>
+  /^[\w@%+=:,./-]+$/.test(value) ? value : `'${value.replaceAll("'", `'\\''`)}'`;
+
 /**
  * Lists the session's capture folder and compares two chosen bundles. The previous completed
  * comparison stays on screen, labelled, until the new one succeeds.
@@ -120,6 +124,12 @@ export function Captures({
     if (!before && ready[0]) setBefore(ready[0].id);
     if (!after && ready[1]) setAfter(ready[1].id);
   }, [ready, before, after]);
+  if (list.isPending)
+    return (
+      <p role="status" className="notice">
+        Reading the capture folder…
+      </p>
+    );
   if (!list.data?.folder && !list.error) return null;
   const pick = (id: string) => ready.find((e) => e.id === id);
   const versions = [pick(before), pick(after)].map((e) =>
@@ -213,6 +223,19 @@ export function Captures({
         <p id="capture-blocker" className="capture-hint">
           {blocker}
         </p>
+      )}
+      {ready.length < 2 && (
+        <div className="capture-hint">
+          Record a build into this folder, change something, and record again:
+          <code className="command-line">
+            rebuildlens record --output{' '}
+            {shellQuote(
+              `${list.data?.folder ?? 'captures'}/${ready.length === 1 ? 'after' : 'before'}.capture`,
+            )}{' '}
+            --trust -- pnpm turbo run build
+          </code>
+          Then select <strong>Refresh list</strong>.
+        </div>
       )}
       {error && (
         <p role="alert" className="notice error-text">
