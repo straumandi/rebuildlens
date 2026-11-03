@@ -1,17 +1,22 @@
 mod api;
 mod assets;
+mod bundle;
+mod capture;
+mod catalog;
 mod model;
+mod policy;
 mod privacy;
+mod record;
 mod server;
 include!("common.rs");
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
 #[derive(Parser)]
 #[command(
     version,
     about = "Find out why your build rebuilt.",
-    after_help = "Start: rebuildlens demo\nCompare: rebuildlens compare before.json after.json (actual Turbo 2.x run summaries)\nDoes not execute imported commands."
+    after_help = "Start: rebuildlens demo\nImports actual Turbo summaries (turbo run --summarize). Does not execute imported commands.\n\nKeep a summary with its provenance:\n  rebuildlens capture .turbo/runs/<id>.json --output before.capture\n  rebuildlens compare before.capture after.capture\n  rebuildlens open .   # choose captures in the browser\n\nEXIT CODES (compare)\n  0  compared; cache misses are normal outcomes\n  1  tasks matched the explicit --fail-on policy\n  2  invalid, incomplete or incomparable evidence, or an operational failure"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -19,22 +24,76 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Commands {
-    /// Compare actual Turbo run summaries (not dry-run JSON)
+    /// Compare actual Turbo run summaries or capture bundles (not dry-run JSON)
     Compare {
         before: PathBuf,
         after: PathBuf,
+        /// Print the versioned report as JSON on stdout (schema: `rebuildlens schema`)
         #[arg(long)]
         json: bool,
+        /// Then serve the report in the local inspector
         #[arg(long)]
         open: bool,
+        /// Also save the report to this new file; existing files are never replaced
         #[arg(long)]
         output: Option<PathBuf>,
+        /// Save --output as a self-contained HTML document instead of JSON
         #[arg(long)]
         html: bool,
+        /// With --open, print the session link instead of opening a browser
+        #[arg(long)]
+        no_browser: bool,
+        /// With --open, the local port (0 picks a free one)
+        #[arg(long, default_value_t = 0)]
+        port: u16,
+        /// Exit 1 when tasks match this policy. Cache misses never fail by default
+        #[arg(long, value_enum, default_value_t = policy::FailOn::None)]
+        fail_on: policy::FailOn,
+    },
+    /// Choose and compare capture bundles from a folder in the local inspector
+    #[command(
+        after_help = "Example:\n  rebuildlens record --output captures/before.capture --trust -- pnpm turbo run build\n  rebuildlens record --output captures/after.capture --trust -- pnpm turbo run build\n  rebuildlens open captures\n\nThe browser lists the bundles in the folder (not its subfolders) with their origin, status and completeness. Nothing in a capture is executed."
+    )]
+    Open {
+        /// Folder whose subdirectories are capture bundles
+        #[arg(default_value = ".")]
+        folder: PathBuf,
         #[arg(long)]
         no_browser: bool,
         #[arg(long, default_value_t = 0)]
         port: u16,
+    },
+    /// Save a Turbo run summary as an immutable capture bundle with a provenance manifest
+    Capture {
+        summary: PathBuf,
+        /// New directory for the bundle; an existing path is never replaced
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Run your Turbo build unchanged and save it as a capture bundle
+    #[command(
+        after_help = "Example:\n  rebuildlens record --output before.capture --trust -- pnpm turbo run build\n  # make your change\n  rebuildlens record --output after.capture --trust -- pnpm turbo run build\n  rebuildlens compare before.capture after.capture --open\n\nThe command runs exactly as given (no shell), with TURBO_RUN_SUMMARY=true so Turbo writes its run summary. Ctrl+C interrupts only the processes the build started, then stops them after --grace seconds.\n\nExit: 0 recorded; the build's own code if it failed; 130 cancelled; 124 timed out; 2 if no comparable evidence was captured."
+    )]
+    Record {
+        /// New directory for the capture bundle; an existing path is never replaced
+        #[arg(long)]
+        output: PathBuf,
+        /// Folder to run the build in (the repository root for Turbo)
+        #[arg(long, default_value = ".")]
+        cwd: PathBuf,
+        /// Confirm that you reviewed the command: it and your build tooling will run
+        #[arg(long)]
+        trust: bool,
+        /// Stop the build after this many seconds (at most 21600)
+        #[arg(long, default_value_t = 3600)]
+        timeout: u64,
+        /// Seconds between interrupting the build and forcing it to stop
+        #[arg(long, default_value_t = 10)]
+        grace: u64,
+        #[arg(last = true, required = true, value_name = "COMMAND")]
+        command: Vec<String>,
     },
     /// Open a recorded real-build fixture comparison
     Demo {
@@ -56,7 +115,7 @@ async fn main() -> std::process::ExitCode {
         Ok(code) => std::process::ExitCode::from(code),
         Err(e) => {
             eprintln!(
-                "\n  RebuildLens couldn't compare these builds.\n\n  {}\n",
+                "\n  RebuildLens couldn't complete this request.\n\n  {}\n",
                 safe(&format!("{e:#}"))
             );
             std::process::ExitCode::from(2)
@@ -74,10 +133,115 @@ async fn run(cli: Cli) -> Result<u8> {
             println!("{}", serde_json::to_string_pretty(&schema)?);
             Ok(0)
         }
+        Commands::Capture {
+            summary,
+            output,
+            json,
+        } => {
+            let manifest = bundle::create(&summary, &output)?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&manifest)?);
+            } else {
+                let c = manifest
+                    .capture
+                    .as_ref()
+                    .context("A saved capture always describes its summary")?;
+                println!(
+                    "\n  ◈ RebuildLens · capture saved\n\n  {}\n  {} {} · {} tasks · imported summary (Turbo's own record of the build)\n",
+                    safe(&output.display().to_string()),
+                    c.tool,
+                    safe(&c.tool_version),
+                    c.task_count
+                );
+                let gaps = c.completeness.gaps();
+                if gaps.is_empty() {
+                    println!("  Every evidence capability is complete.\n");
+                }
+                for (name, completeness) in gaps {
+                    println!("  {name}: {}", completeness.as_str());
+                }
+            }
+            Ok(0)
+        }
+        Commands::Record {
+            output,
+            cwd,
+            trust,
+            timeout,
+            grace,
+            command,
+        } => {
+            anyhow::ensure!(
+                trust,
+                "Recording runs `{}` and your project's build tooling. Review the command, then repeat with --trust.",
+                safe(&command.join(" "))
+            );
+            let outcome = record::record(record::Options {
+                argv: command,
+                cwd,
+                output: output.clone(),
+                timeout: std::time::Duration::from_secs(timeout),
+                grace: std::time::Duration::from_secs(grace.min(120)),
+            })
+            .await?;
+            let code = record::exit_code(&outcome);
+            let shown = safe(&output.display().to_string());
+            match (&outcome.manifest.capture, &outcome.manifest.missing_reason) {
+                (Some(c), _) => eprintln!(
+                    "\n  RebuildLens · build {}; capture saved to {shown}\n  {} {} · {} tasks\n",
+                    outcome.status.as_str(),
+                    c.tool,
+                    safe(&c.tool_version),
+                    c.task_count
+                ),
+                (None, reason) => eprintln!(
+                    "\n  RebuildLens · build {}; {shown} records the run but has no comparable evidence.\n  {}\n",
+                    outcome.status.as_str(),
+                    safe(reason.as_deref().unwrap_or(""))
+                ),
+            }
+            if outcome.status == capture::RecordingStatus::StopFailed {
+                eprintln!(
+                    "  The build's processes did not stop after a forced stop. Check for remaining processes before running another build.\n"
+                );
+            }
+            Ok(code)
+        }
         Commands::Demo { no_browser, port } => {
             let r: model::Report =
                 serde_json::from_value(read(&assets::Assets::locate()?.sample)?)?;
-            server::serve(r, port, no_browser).await?;
+            server::serve(server::Start {
+                report: Some(r),
+                captures: None,
+                port,
+                no_browser,
+            })
+            .await?;
+            Ok(0)
+        }
+        Commands::Open {
+            folder,
+            no_browser,
+            port,
+        } => {
+            let folder = folder.canonicalize().with_context(|| {
+                format!(
+                    "Capture folder {} could not be opened",
+                    safe(&folder.display().to_string())
+                )
+            })?;
+            anyhow::ensure!(
+                folder.is_dir(),
+                "{} is a file. Pass the folder that contains your capture bundles.",
+                safe(&folder.display().to_string())
+            );
+            server::serve(server::Start {
+                report: None,
+                captures: Some(folder),
+                port,
+                no_browser,
+            })
+            .await?;
             Ok(0)
         }
         Commands::Compare {
@@ -89,22 +253,76 @@ async fn run(cli: Cli) -> Result<u8> {
             html,
             no_browser,
             port,
+            fail_on,
         } => {
-            let report =
-                model::analyze(serde_json::json!({"before":read(&before)?,"after":read(&after)?}))?;
+            let report = model::analyze_evidence(evidence(&before)?, evidence(&after)?)?;
+            let violations: Vec<String> = policy::violations(&report, fail_on)
+                .iter()
+                .map(|t| safe(&t.id))
+                .collect();
             if let Some(path) = output {
-                write_report(&report, &path, html)?;
+                let shown = safe(&path.display().to_string());
+                write_report(&report, &path, html).map_err(|e| {
+                    let exists = e.downcast_ref::<std::io::Error>().map(std::io::Error::kind)
+                        == Some(std::io::ErrorKind::AlreadyExists);
+                    if exists {
+                        anyhow::anyhow!(
+                            "The builds were compared, but {shown} already exists. Existing files are never replaced; choose a new --output path."
+                        )
+                    } else {
+                        e.context(format!("The builds were compared, but the report could not be saved to {shown}"))
+                    }
+                })?;
             }
             if json {
                 println!("{}", serde_json::to_string_pretty(&report)?)
             } else {
                 render(&report);
             }
-            if open {
-                server::serve(report, port, no_browser).await?;
+            if !violations.is_empty() {
+                eprintln!(
+                    "\n  RebuildLens · --fail-on {} matched {} task(s): {}{}\n",
+                    match fail_on {
+                        policy::FailOn::None => "none",
+                        policy::FailOn::Regression => "regression",
+                        policy::FailOn::Miss => "miss",
+                    },
+                    violations.len(),
+                    violations
+                        .iter()
+                        .take(10)
+                        .cloned()
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    if violations.len() > 10 { ", …" } else { "" }
+                );
             }
-            Ok(0)
+            if open {
+                server::serve(server::Start {
+                    report: Some(report),
+                    captures: None,
+                    port,
+                    no_browser,
+                })
+                .await?;
+            }
+            Ok(if violations.is_empty() { 0 } else { 1 })
         }
+    }
+}
+/// A capture bundle directory or a raw Turbo summary file.
+fn evidence(path: &std::path::Path) -> Result<model::Evidence> {
+    if path.is_dir() {
+        let (manifest, summary) = bundle::open(path)?;
+        Ok(model::Evidence {
+            summary,
+            recording: manifest.recording,
+        })
+    } else {
+        Ok(model::Evidence {
+            summary: read(path)?,
+            recording: None,
+        })
     }
 }
 fn render(r: &model::Report) {
@@ -132,6 +350,11 @@ fn render(r: &model::Report) {
                 safe(d.before.as_deref().unwrap_or("unavailable")),
                 safe(d.after.as_deref().unwrap_or("unavailable"))
             );
+        }
+        // Name the upstream tasks whose hashes changed; the next step points at them.
+        if !t.changed_dependencies.is_empty() {
+            let upstream: Vec<String> = t.changed_dependencies.iter().map(|d| safe(d)).collect();
+            println!("    upstream changed: {}", upstream.join(", "));
         }
         println!("  {}\n  Next: {}\n", t.explanation, t.next_step);
     }

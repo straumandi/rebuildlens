@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT"
 description = "Explain the evidence. Keep it local."
+repository = "https://github.com/straumandi/rebuildlens"
 
 [dependencies]
 anyhow = "1"
@@ -13,9 +14,12 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["full"] }
 tokio-util = "0.7"
-tower-http = { version = "0.6", features = ["fs", "set-header"] }
+tower-http = { version = "0.7", features = ["fs", "set-header"] }
 uuid = { version = "1", features = ["v4"] }
 schemars = "1"
 
+[target.'cfg(unix)'.dependencies]
+# Signals the recorded build's own process group (killpg semantics) for cancellation.
+libc = "0.2"
 [dev-dependencies]
-proptest = "1"
+proptest = "1.12.0"

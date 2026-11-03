@@ -13,8 +13,9 @@
     "test:e2e": "playwright test",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
-    "test:integration": "node --test tests/integration.test.mjs tests/trust.test.mjs",
+    "test:integration": "node --test tests/integration.test.mjs tests/captures.test.mjs tests/capture.test.mjs tests/record.test.mjs tests/trust.test.mjs",
     "test:contracts": "node --test tests/contracts.test.mjs",
+    "compat:matrix": "node scripts/compat-matrix.mjs",
     "demo:record": "node scripts/record-demo.mjs",
     "lint": "oxlint --deny-warnings apps packages tests scripts tools playwright.config.ts",
     "check:policy": "node tools/check-policy.mjs && node --test tools/*.test.mjs",
@@ -25,15 +26,18 @@
     "check:security": "node tools/check-security.mjs",
     "package": "node tools/package.mjs",
     "smoke:package": "node tools/smoke-package.mjs",
-    "test:adapter": "node scripts/record-demo.mjs --check"
+    "test:adapter": "node scripts/record-demo.mjs --check && node scripts/test-turbo-semantics.mjs",
+    "evidence:next": "node scripts/next-feasibility.mjs",
+    "test:visual": "node tools/visual.mjs",
+    "test:packaged-ui": "node tools/packaged-ui.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "1.3.1",
     "@radix-ui/react-slot": "1.5.0",
-    "@tanstack/react-query": "5.104.3",
+    "@tanstack/react-query": "5.105.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
-    "lucide-react": "1.57.0",
+    "lucide-react": "1.61.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tailwind-merge": "3.7.0"
@@ -48,13 +52,13 @@
     "@vitejs/plugin-react": "5.2.0",
     "ajv": "8.20.0",
     "json-schema-to-typescript": "16.0.0",
-    "oxfmt": "0.73.0",
+    "oxfmt": "0.75.0",
     "oxlint": "1.88.0",
     "oxlint-tsgolint": "7.0.2004",
     "tailwindcss": "4.3.3",
     "turbo": "2.10.13",
     "typescript": "7.0.2",
-    "vite": "^7.3.7"
+    "vite": "^8.3.5"
   },
   "engines": {
     "node": ">=22.16"

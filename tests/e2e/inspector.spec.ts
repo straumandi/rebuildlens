@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { session } from '../support/session.mjs';
 const preview = (name: string) =>
@@ -49,7 +51,7 @@ test('recorded workflow, themes, export, and mobile', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: preview('app-mobile.png'), fullPage: true });
 });
-test('live Rust session and two-summary import', async ({ page }) => {
+test('live Rust session and two-summary import @live', async ({ page }) => {
   const s = await session();
   try {
     await page.goto(s.url);
@@ -124,6 +126,22 @@ test('site explorer, accessibility and mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: preview('site-mobile.png'), fullPage: true });
+});
+test('project site uses only bundled recorded data and states the release boundary', async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  page.on('request', (request) => requests.push(request.url()));
+  await page.goto('http://127.0.0.1:5174/rebuildlens/');
+  await page.getByRole('link', { name: 'Explore the comparison' }).click();
+  await expect(page.getByRole('heading', { name: 'Declared file inputs changed.' })).toBeVisible();
+  // No visitor upload, hosted execution or local session: one origin and no API calls.
+  expect(requests.filter((url) => new URL(url).origin !== 'http://127.0.0.1:5174')).toEqual([]);
+  expect(requests.filter((url) => new URL(url).pathname.includes('/api/'))).toEqual([]);
+  await expect(page.getByText('No release is published yet.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Setup commands' })).toContainText(
+    'pnpm install --frozen-lockfile',
+  );
 });
 async function smallestVisibleFontSize(page: import('@playwright/test').Page) {
   return page.evaluate(() => {
@@ -281,5 +299,230 @@ test('redesign keeps navigation and evidence readable across screen sizes', asyn
         }
       }
     }
+  }
+});
+
+async function captureFolder() {
+  const dir = await mkdtemp(path.join(tmpdir(), 'rebuildlens-ui-captures-'));
+  for (const name of ['before', 'after'])
+    spawnSync('target/debug/rebuildlens', [
+      'capture',
+      `fixtures/turbo/${name}.json`,
+      '--output',
+      path.join(dir, name),
+    ]);
+  await mkdir(path.join(dir, 'interrupted'));
+  await mkdir(path.join(dir, 'cancelled'));
+  await writeFile(
+    path.join(dir, 'cancelled/manifest.json'),
+    JSON.stringify({
+      capture: null,
+      nativeFile: null,
+      nativeBytes: null,
+      recording: null,
+      missingReason: 'The build was cancelled before Turbo wrote a summary.',
+    }),
+  );
+  return dir;
+}
+
+test('refreshing captures preserves unavailable selections explicitly and blocks stale IDs', async ({
+  page,
+}) => {
+  const dir = await captureFolder();
+  const created = spawnSync('target/debug/rebuildlens', [
+    'capture',
+    'fixtures/turbo/after.json',
+    '--output',
+    path.join(dir, 'third'),
+  ]);
+  expect(created.status).toBe(0);
+  const s = await session(['open', dir, '--no-browser']);
+  try {
+    await page.goto(s.url);
+    const before = page.getByLabel('Before build');
+    const after = page.getByLabel('After build');
+    await before.selectOption('before');
+    await after.selectOption('after');
+    await rm(path.join(dir, 'before'), { recursive: true });
+    await page.getByRole('button', { name: 'Refresh list' }).click();
+    await expect(
+      page.getByText(
+        'A selected capture is no longer available. Choose two captures from the refreshed list.',
+      ),
+    ).toBeVisible();
+    await expect(before).toHaveValue('before');
+    await expect(before.locator('option:checked')).toHaveText('before · no longer available');
+    await expect(page.getByRole('button', { name: /Compare captures/ })).toBeDisabled();
+    await before.selectOption('third');
+    await expect(page.getByRole('button', { name: /Compare captures/ })).toBeEnabled();
+    const request = page.waitForRequest('**/api/captures/compare');
+    await page.getByRole('button', { name: /Compare captures/ }).click();
+    expect((await request).postDataJSON()).toEqual({ before: 'third', after: 'after' });
+    await expect(page.getByText('Compared third → after', { exact: false })).toBeVisible();
+    await audit(page);
+  } finally {
+    await s.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+for (const theme of ['light', 'dark'] as const) {
+  test(`capture folder: choose, compare, keep the previous result while pending, reopen offline (${theme}) @live`, async ({
+    page,
+  }) => {
+    const dir = await captureFolder();
+    const s = await session(['open', dir, '--no-browser']);
+    await page.emulateMedia({ colorScheme: theme });
+    try {
+      await page.goto(s.url);
+      await expect(page.getByRole('heading', { name: 'No comparison yet' })).toBeVisible();
+      await expect(page.getByText('Declared file inputs changed.')).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'Choose two captures' })).toBeVisible();
+      await page.getByText('4 captures in this folder').click();
+      await expect(page.getByText('Incomplete', { exact: true })).toBeVisible();
+      await expect(page.getByText('No summary', { exact: true })).toBeVisible();
+      await expect(
+        page.getByText('Next: Record this build again; an interrupted capture is never compared.'),
+      ).toBeVisible();
+      // Keyboard only: choose the pair and compare.
+      const beforeSelect = page.getByLabel('Before build');
+      await beforeSelect.focus();
+      await beforeSelect.selectOption('before');
+      await page.getByLabel('After build').selectOption('before');
+      await expect(page.getByText('Choose two different captures.')).toBeVisible();
+      await expect(page.getByRole('button', { name: /Compare captures/ })).toBeDisabled();
+      await page.getByLabel('After build').selectOption('after');
+      await page.getByRole('button', { name: /Compare captures/ }).focus();
+      await page.keyboard.press('Enter');
+      await expect(
+        page.getByRole('heading', { name: 'Declared file inputs changed.' }),
+      ).toBeVisible();
+      await expect(
+        page.getByText('Imported Turbo summary · complete evidence').first(),
+      ).toBeVisible();
+      await audit(page);
+      await page.screenshot({ path: preview(`captures-${theme}.png`), fullPage: true });
+
+      // A pending comparison keeps the previous result visible and labelled.
+      let finish: (() => void) | undefined;
+      const held = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      await page.route('**/api/captures/compare', async (route) => {
+        await held;
+        await route.fulfill({ status: 422, json: { error: 'Capture after was modified.' } });
+      });
+      await page.getByRole('button', { name: /Compare captures/ }).click();
+      await expect(page.getByText(/Comparing before → after…/)).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'Declared file inputs changed.' }),
+      ).toBeVisible();
+      finish!();
+      await expect(page.getByRole('alert')).toContainText(
+        'Capture after was modified. The previous comparison is unchanged.',
+      );
+      await expect(
+        page.getByRole('heading', { name: 'Declared file inputs changed.' }),
+      ).toBeVisible();
+
+      // Filters expose unknown causes and unmatched tasks with counts.
+      await page.getByRole('button', { name: /^Unknown cause/ }).click();
+      await expect(page.getByRole('button', { name: /^Unknown cause/ })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+
+      // Export, then reopen it offline.
+      await page.getByRole('button', { name: 'Export', exact: true }).click();
+      const download = page.waitForEvent('download');
+      await page.getByRole('button', { name: 'Download JSON' }).click();
+      const saved = (await (await download).path())!;
+      await page.getByRole('button', { name: 'Close dialog' }).click();
+      const chooser = page.waitForEvent('filechooser');
+      await page.getByRole('button', { name: 'Open report' }).click();
+      await (await chooser).setFiles(saved);
+      await expect(page.getByText('Saved report · offline evidence.')).toBeVisible();
+      await expect(page.getByText('Saved report · offline', { exact: true })).toBeVisible();
+      await audit(page);
+      await page.getByRole('button', { name: 'Close report' }).click();
+      await expect(page.getByText('Saved report · offline evidence.')).toHaveCount(0);
+      await page.setViewportSize({ width: 390, height: 844 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+    } finally {
+      await s.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+}
+
+test('reflow at 320 CSS pixels (400% zoom) keeps app and site usable without sideways scrolling', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const url of ['/', 'http://127.0.0.1:5174/rebuildlens/']) {
+    await page.goto(url);
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+    // Name what overflows, so a failure on another font stack explains itself.
+    const overflowing = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('body *')]
+        .filter((el) => {
+          const box = el.getBoundingClientRect();
+          const parent = el.parentElement?.getBoundingClientRect();
+          return (
+            box.width > 0 &&
+            box.right > innerWidth + 1 &&
+            (!parent || parent.right <= innerWidth + 1) &&
+            !el.closest('.sr-only,.skip')
+          );
+        })
+        .map((el) => `${el.tagName.toLowerCase()}.${String(el.className)}`),
+    );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      `${url}: ${overflowing.join(', ')}`,
+    ).toBe(true);
+  }
+});
+
+test('keyboard only: find a task, follow a dependency, export and return focus', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to comparison' })).toBeFocused();
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('web');
+  const web = page.getByRole('button', { name: /@fixture\/web build/ });
+  for (let i = 0; i < 10 && !(await web.evaluate((el) => el === document.activeElement)); i++)
+    await page.keyboard.press('Tab');
+  await expect(web).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'An upstream task hash changed.' })).toBeVisible();
+  const tab = page.getByRole('tab', { name: /Differences/ });
+  await tab.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: /Dependencies/ })).toBeFocused();
+  const exportButton = page.getByRole('button', { name: 'Export', exact: true });
+  await exportButton.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(exportButton).toBeFocused();
+});
+
+test('reduced motion: no endless decorative animation', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const url of ['/', 'http://127.0.0.1:5174/rebuildlens/']) {
+    await page.goto(url);
+    const moving = await page.evaluate(
+      () =>
+        [...document.querySelectorAll<HTMLElement>('body *')].filter((el) => {
+          const s = getComputedStyle(el);
+          return parseFloat(s.animationDuration) > 0.01 && s.animationIterationCount === 'infinite';
+        }).length,
+    );
+    expect(moving, url).toBe(0);
   }
 });

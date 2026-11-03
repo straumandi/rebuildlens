@@ -2,13 +2,9 @@
 
 <p align="center"><strong>Your build ran again. Find out why.</strong><br/>Compare real Turbo run summaries with a Rust CLI and a local evidence inspector.</p>
 
-<p align="center"><a href="#get-started">Get started</a> · <a href="docs/STATUS.md">What works</a> · <a href="docs/IMPLEMENTATION_PLAN.md">Full roadmap</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
+<p align="center"><a href="#get-started">Get started</a> · <a href="docs/STATUS.md">What works</a> · <a href="docs/COMPATIBILITY.md">Compatibility</a> · <a href="SUPPORT.md">Support</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
-> **Working source preview.** The CLI, comparison engine, authenticated local browser UI, exports, and matching project site are implemented. There is no published binary/npm release yet. This repository remains private during incubation; Pages is not published automatically.
-
-## Naming
-
-RebuildLens is the new product, CLI, and crate name (formerly CacheWhy). The owner renamed the private GitHub repository to `straumandi/rebuildlens`. Repository links and the default Pages base now use `/rebuildlens/`. The versioned shared engineering standard retains its historical project names to preserve the identical reviewed policy across all three projects.
+> **Packaged preview, no published release yet.** The CLI, comparison engine, build recorder, authenticated local browser UI, exports and project site are implemented, and self-contained archives are built and smoke-tested for macOS arm64 and Linux x64. No GitHub release, npm package or crate is published. The repository remains private during incubation; Pages is not published automatically. Planned work is listed in [status](docs/STATUS.md#next).
 
 ## The question it answers
 
@@ -30,27 +26,21 @@ A miss can be correct. Fingerprints do not reveal changed source text or establi
 
 ### From a release archive
 
-Archives for **macOS on Apple Silicon** and **Linux x64** contain the binary, the browser UI and a recorded real-build example, and need nothing else installed. Verify the checksum before extracting:
+Archives for **macOS on Apple Silicon** and **Linux x64** (glibc 2.39+) contain the binary, the browser UI and a recorded real-build example. Comparing needs nothing else installed: no Node, Rust, pnpm or Turbo. Download the `.tar.gz`, its `.cdx.json` inventory and the `.SHA256SUMS` file (it covers both) into one folder, and verify them before extracting:
 
 ```sh
-shasum -a 256 -c rebuildlens-<version>-aarch64-apple-darwin.SHA256SUMS
+shasum -a 256 -c rebuildlens-<version>-aarch64-apple-darwin.SHA256SUMS   # Linux: sha256sum -c
 tar -xzf rebuildlens-<version>-aarch64-apple-darwin.tar.gz
-./rebuildlens-<version>-aarch64-apple-darwin/bin/rebuildlens demo
+cd rebuildlens-<version>-aarch64-apple-darwin
+bin/rebuildlens demo                     # opens the recorded example in your browser
+bin/rebuildlens compare share/rebuildlens/examples/turbo/before.json share/rebuildlens/examples/turbo/after.json
 ```
 
-Uninstall by deleting the extracted directory. See [releasing](docs/RELEASING.md) for the layout, inventory and verification details.
+The `compare` line prints the explanation for the bundled real Turbo 2.10.13 builds and exits 0. Uninstall by deleting the extracted directory. See [releasing](docs/RELEASING.md) for the layout, inventory and verification details, and [compatibility](docs/COMPATIBILITY.md) for supported versions and troubleshooting.
 
-### From a checkout
+### Compare your own builds
 
-Requires Rust stable, Node 22.16+, and pnpm. Tested locally on Linux x64 with Node 24.19 and Turbo 2.10.13.
-
-```sh
-pnpm install
-pnpm build:web
-cargo run -- demo
-```
-
-Use your existing Turbo project to produce actual summaries:
+Use your existing Turbo 2.x project to produce actual summaries. `rebuildlens` below is the extracted `bin/rebuildlens` (or `cargo run --` in a checkout).
 
 ```sh
 # In your project. Build scripts execute as usual.
@@ -60,24 +50,51 @@ pnpm turbo run build --summarize
 pnpm turbo run build --summarize
 # Save this run summary as after.json.
 
-# Back in the RebuildLens checkout
-cargo run -- compare before.json after.json
-cargo run -- compare before.json after.json --open
-cargo run -- compare before.json after.json --json
-cargo run -- compare before.json after.json --output report.html --html
+rebuildlens compare before.json after.json
+rebuildlens compare before.json after.json --open
+rebuildlens compare before.json after.json --json
+rebuildlens compare before.json after.json --output report.html --html
+
+# Or let RebuildLens run each build unchanged and capture it (macOS/Linux)
+rebuildlens record --output before.capture --trust -- pnpm turbo run build
+# make the change you want to investigate
+rebuildlens record --output after.capture --trust -- pnpm turbo run build
+rebuildlens compare before.capture after.capture --open
+
+# Keep each summary with a provenance manifest; compare accepts the bundles too
+rebuildlens capture before.json --output before.capture
+rebuildlens capture after.json --output after.capture
+rebuildlens compare before.capture after.capture
+
+# Or keep captures in one folder and choose the pair in the browser
+rebuildlens open captures/
 ```
+
+### From a checkout
+
+Requires Rust 1.99.1 (pinned in `rust-toolchain.toml`), Node 22.16+ and pnpm 11.25.0. The versions used for the latest local checks are in the [release record](docs/RELEASE_CHECK_RECORD.md).
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build:web
+cargo run -- demo
+```
+
+A capture bundle is a new directory holding the unchanged Turbo summary and a `manifest.json` written last. The manifest records the producer, adapter and Turbo version, that the evidence is an imported summary, and how complete each kind of evidence is. An interrupted capture has no manifest and is refused, and existing paths are never replaced. Dry-run JSON (`--dry=json`) is refused as evidence that a build ran. Builds that share no tasks are not comparable. Missing hashes or fingerprints stay unknown instead of being treated as unchanged. `record` runs your command exactly as given (no shell) with `TURBO_RUN_SUMMARY=true`, streams its output, keeps the first 1 MiB of each log, and records the exit status, timing, git revision and a command fingerprint. It does not store the command text. It exits with the build's own code if the build fails, 130 when cancelled, 124 on `--timeout`, and 2 when no comparable evidence was captured. Ctrl+C interrupts only the processes the build started and forces them to stop after `--grace` seconds. See [capture evidence](docs/CAPTURE.md).
 
 `--no-browser` prints the local session link; `--port` selects a port (random by default). Local sessions accept new summary pairs through the browser; imported commands never execute. HTML export is a self-contained, readable JSON evidence document. Existing output files are not overwritten.
 
-The CLI honors `NO_COLOR`, emits plain output when piped, and uses exit code **0** for a completed comparison and **2** for invalid/incompatible evidence or operational errors. A normal cache miss is not itself a CI failure.
+`open <folder>` starts a local session that lists the capture bundles in that folder with their origin (imported or recorded), build status, Turbo version, task count and evidence completeness. Pick a before and an after capture to compare; interrupted, empty, partial and unsupported captures are shown with what to do next, and a pending comparison never replaces the previous result until it succeeds.
+
+The CLI honors `NO_COLOR`, emits plain output when piped, and uses exit code **0** for a completed comparison and **2** for invalid/incompatible evidence or operational errors. A normal cache miss is not a CI failure; `--fail-on regression` or `--fail-on miss` opts into exit **1**. See [CI usage](docs/CI.md) for the versioned JSON, exit codes and a GitHub Actions example.
 
 ## Inspector
 
 ![RebuildLens split-frame identity in light and dark mode, including small-size previews](assets/brand-preview.webp)
 
-The interactive source preview is available through `cargo run -- demo`; the matching project site runs through `pnpm dev:site`. The app and project site share a blue split-frame identity, with matching light and dark themes. The original vector logo is available in [assets/logo.svg](assets/logo.svg).
+The inspector opens with `rebuildlens demo` (or `cargo run -- demo` in a checkout); in a checkout, the matching project site runs through `pnpm dev:site`. The app and project site share a blue split-frame identity, with matching light and dark themes. The original vector logo is available in [assets/logo.svg](assets/logo.svg).
 
-Search tasks with Ctrl/Cmd+K, filter executions or changed inputs, inspect a finding, compare fingerprints, follow dependencies, and review exports. The workspace uses slate surfaces, ink typography, and an electric-blue accent. Build pairs and task outcomes lead into a focused finding, followed by its evidence trail. Search, selected-task feedback, and narrow-screen layouts keep the investigation usable on smaller screens. Explanations lead; raw evidence stays one click away.
+Search tasks with Ctrl/Cmd+K, filter executions, changed inputs, unknown causes or unmatched tasks, reopen an exported report as offline evidence, inspect a finding, compare fingerprints, follow dependencies, and review exports. The workspace uses slate surfaces, ink typography, and an electric-blue accent. Build pairs and task outcomes lead into a focused finding, followed by its evidence trail. Search, selected-task feedback, and narrow-screen layouts keep the investigation usable on smaller screens. Explanations lead; raw evidence stays one click away.
 
 ![RebuildLens inspector in dark mode with a selected task, finding, and evidence trail](assets/inspector-preview.webp)
 
@@ -90,9 +107,9 @@ Search tasks with Ctrl/Cmd+K, filter executions or changed inputs, inspect a fin
 
 ## Support boundaries
 
-The first adapter accepts **Turbo 2.x, summary schema 1**, with actual cache status and execution metadata. The regression fixture verifies **2.10.13**; other 2.x versions require compatibility validation. Dry-run plans and mismatched Turbo versions are rejected. Missing input maps remain visible.
+The first adapter accepts **Turbo 2.x, summary schema 1**, with actual cache status and execution metadata. Real Next.js, React + Vite and Node service builds are verified on **Turbo 2.9.18, 2.10.13 and 2.11.10** with npm workspaces and on **2.11.10** with pnpm workspaces ([compatibility matrix](docs/TURBO_COMPATIBILITY.md)); reports from other 2.x versions say they are unverified. Dry-run plans and mismatched Turbo versions are rejected. Missing input maps remain visible.
 
-React, Next.js, and Node projects can participate through their Turbo task cache. This does **not** observe inner Next.js compiler caches, route/data caches, package downloads, CI cache restoration, or remote cache storage. Standalone Next.js, Nx, Gradle/Kotlin, runtime diagnostics, and automatic recording remain future work. Release archives are built and smoke-tested, but none has been published. Existing Turbo summary viewers overlap with part of this workflow; the focus here is a short comparison and evidence-linked explanations.
+React, Next.js, and Node projects can participate through their Turbo task cache. This does **not** observe inner Next.js compiler caches, route/data caches, package downloads, CI cache restoration, or remote cache storage. The [standalone Next.js feasibility gate](docs/NEXT_STANDALONE_FEASIBILITY.md) records six real Next.js 16.4.3 Webpack builds without Turbo. The result is coarse build evidence only; compiler cache hit/miss causes remain unknown and no standalone adapter is shipped pending Andi’s review. Nx, Gradle/Kotlin, runtime diagnostics, and automatic recording remain future work. Release archives are built and smoke-tested, but none has been published. Existing Turbo summary viewers overlap with part of this workflow; the focus here is a short comparison and evidence-linked explanations.
 
 ## Local by design
 
@@ -145,11 +162,15 @@ The project site builds to `apps/site/dist` at `/rebuildlens/` (`PAGES_BASE` ove
 - [Turbo caching](https://turborepo.dev/docs/crafting-your-repository/caching)
 - [Next.js CI build caching](https://nextjs.org/docs/app/guides/ci-build-caching)
 
-[MIT](LICENSE). Copyright © 2026 Andreas Armanious.
+[MIT](LICENSE). Copyright © 2026 Andreas Armanious. Third-party attribution: [notices](docs/THIRD_PARTY_NOTICES.md) and [license review](docs/LICENSE_REVIEW.md).
+
+## Support and security
+
+Questions and defects: [support](SUPPORT.md). Suspected vulnerabilities: read [security](SECURITY.md) first; a private reporting route is not yet verified, so do not post them publicly. Community expectations: [conduct](CODE_OF_CONDUCT.md).
 
 ## Contributing and engineering
 
-Start with [AGENTS.md](AGENTS.md), the [shared engineering standard](docs/engineering/STANDARD.md), and [tooling decisions](docs/engineering/TOOLING.md). Run `pnpm check`, `pnpm check:ui`, and `pnpm check:security` for the documented PR baseline. Agents submit draft PRs; Andi merges.
+Start with [AGENTS.md](AGENTS.md), the [shared engineering standard](docs/engineering/STANDARD.md), and [tooling decisions](docs/engineering/TOOLING.md). Run `pnpm check`, `pnpm check:ui`, `pnpm test:visual` (Docker; see [visual testing](docs/VISUAL_TESTING.md)) and `pnpm check:security` for the documented PR baseline. Agents submit draft PRs; Andi merges.
 
 ---
 

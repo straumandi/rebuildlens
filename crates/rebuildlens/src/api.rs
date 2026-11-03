@@ -1,6 +1,9 @@
 //! Payloads that cross the local HTTP API. `rebuildlens schema --contract api` emits their
 //! JSON Schema, the source for the browser types and runtime validators in packages/contracts.
-use crate::model::Report;
+use crate::{
+    catalog::{CaptureList, CompareCaptures},
+    model::Report,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -17,4 +20,6 @@ pub struct ApiError {
 pub struct ApiContract {
     pub report: Report,
     pub error: ApiError,
+    pub capture_list: CaptureList,
+    pub compare_captures: CompareCaptures,
 }

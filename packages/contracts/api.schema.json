@@ -4,6 +4,12 @@
   "description": "Schema root that names every API payload so generators emit each one. Imported Turbo\nsummaries are Turbo's format; the engine validates them in `model::analyze`.",
   "type": "object",
   "properties": {
+    "capture_list": {
+      "$ref": "#/$defs/CaptureList"
+    },
+    "compare_captures": {
+      "$ref": "#/$defs/CompareCaptures"
+    },
     "error": {
       "$ref": "#/$defs/ApiError"
     },
@@ -13,9 +19,30 @@
   },
   "required": [
     "report",
-    "error"
+    "error",
+    "capture_list",
+    "compare_captures"
   ],
   "$defs": {
+    "Adapter": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "version": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "version"
+      ]
+    },
     "ApiError": {
       "type": "object",
       "properties": {
@@ -38,6 +65,253 @@
         "FAILED",
         "UNAVAILABLE",
         "UNKNOWN"
+      ]
+    },
+    "Capabilities": {
+      "description": "Per-capability completeness. Missing or partial evidence stays unknown; it is never read as\nempty or unchanged.",
+      "type": "object",
+      "properties": {
+        "cacheStatus": {
+          "$ref": "#/$defs/Completeness"
+        },
+        "dependencyFingerprints": {
+          "$ref": "#/$defs/Completeness"
+        },
+        "execution": {
+          "$ref": "#/$defs/Completeness"
+        },
+        "globalInputs": {
+          "$ref": "#/$defs/Completeness"
+        },
+        "inputFingerprints": {
+          "$ref": "#/$defs/Completeness"
+        },
+        "taskDefinitions": {
+          "$ref": "#/$defs/Completeness"
+        },
+        "taskGraph": {
+          "$ref": "#/$defs/Completeness"
+        },
+        "taskHashes": {
+          "$ref": "#/$defs/Completeness"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "execution",
+        "cacheStatus",
+        "taskHashes",
+        "inputFingerprints",
+        "dependencyFingerprints",
+        "taskGraph",
+        "taskDefinitions",
+        "globalInputs"
+      ]
+    },
+    "Capture": {
+      "description": "What one capture contains. The same value is stored in a capture bundle and shown in every\nreport, whether the input was a bundle or a raw summary.",
+      "type": "object",
+      "properties": {
+        "adapter": {
+          "$ref": "#/$defs/Adapter"
+        },
+        "completeness": {
+          "$ref": "#/$defs/Capabilities"
+        },
+        "origin": {
+          "$ref": "#/$defs/EvidenceOrigin"
+        },
+        "producer": {
+          "$ref": "#/$defs/Producer"
+        },
+        "runId": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "const": 1
+        },
+        "taskCount": {
+          "type": "integer",
+          "format": "uint",
+          "maximum": 10000,
+          "minimum": 1
+        },
+        "tool": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "toolVersion": {
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "producer",
+        "adapter",
+        "tool",
+        "toolVersion",
+        "origin",
+        "runId",
+        "taskCount",
+        "completeness"
+      ]
+    },
+    "CaptureEntry": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Directory name inside the capture folder; the only identifier the API accepts.",
+          "type": "string",
+          "maxLength": 256
+        },
+        "state": {
+          "$ref": "#/$defs/CaptureState"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "state"
+      ]
+    },
+    "CaptureList": {
+      "description": "Bundles in the session's capture folder. `folder` is its final path component only.",
+      "type": "object",
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CaptureEntry"
+          },
+          "maxItems": 200
+        },
+        "folder": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 256
+        },
+        "limited": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "entries",
+        "limited"
+      ]
+    },
+    "CaptureState": {
+      "description": "What one directory in the capture folder can be used for. Every state the browser branches\non is a distinct variant; a capture is never shown as comparable without a summary.",
+      "oneOf": [
+        {
+          "description": "A manifest with a Turbo summary. It may still be partial: see its completeness and\nrecording status.",
+          "type": "object",
+          "properties": {
+            "capture": {
+              "$ref": "#/$defs/Capture"
+            },
+            "recording": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Recording"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "state": {
+              "type": "string",
+              "const": "ready"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "capture"
+          ]
+        },
+        {
+          "description": "A recorded run that produced no comparable summary (for example a cancelled build).",
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "maxLength": 1024
+            },
+            "recording": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Recording"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "state": {
+              "type": "string",
+              "const": "empty"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "reason"
+          ]
+        },
+        {
+          "description": "No manifest, an unsupported manifest version, or a manifest that does not validate.",
+          "type": "object",
+          "properties": {
+            "error": {
+              "type": "string",
+              "maxLength": 1024
+            },
+            "state": {
+              "type": "string",
+              "const": "invalid"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "error"
+          ]
+        }
+      ]
+    },
+    "CompareCaptures": {
+      "type": "object",
+      "properties": {
+        "after": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "before": {
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "before",
+        "after"
+      ]
+    },
+    "Completeness": {
+      "description": "How much of one kind of evidence is present across the captured tasks.",
+      "type": "string",
+      "enum": [
+        "complete",
+        "partial",
+        "missing"
       ]
     },
     "Difference": {
@@ -77,6 +351,141 @@
         "file",
         "dependencies",
         "configuration"
+      ]
+    },
+    "EvidenceOrigin": {
+      "description": "Where the evidence came from. An imported summary carries Turbo's own assertions about the\nbuild; RebuildLens did not observe that build itself.\n\nA recorded capture means RebuildLens ran the command and observed its exit status and\ntiming itself; the task data is still Turbo's own summary.",
+      "type": "string",
+      "enum": [
+        "imported-summary",
+        "recorded"
+      ]
+    },
+    "Producer": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version"
+      ]
+    },
+    "Recording": {
+      "description": "What RebuildLens observed while running a build. Command text is not stored: the program\nname, argument count and a fingerprint identify it without copying secrets in arguments.",
+      "type": "object",
+      "properties": {
+        "argumentCount": {
+          "type": "integer",
+          "format": "uint",
+          "maximum": 100000,
+          "minimum": 0
+        },
+        "commandFingerprint": {
+          "description": "FNV-1a 64-bit of the NUL-joined argv: equal for the same command, not a secret digest.",
+          "type": "string",
+          "maxLength": 16
+        },
+        "dirty": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "endedAtMs": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "exitCode": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32",
+          "maximum": 2147483647,
+          "minimum": -2147483648
+        },
+        "logsTruncated": {
+          "type": "boolean"
+        },
+        "program": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "revision": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64
+        },
+        "signal": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "startedAtMs": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "status": {
+          "$ref": "#/$defs/RecordingStatus"
+        },
+        "stderrBytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "stdoutBytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "program",
+        "argumentCount",
+        "commandFingerprint",
+        "startedAtMs",
+        "endedAtMs",
+        "status",
+        "stdoutBytes",
+        "stderrBytes",
+        "logsTruncated"
+      ]
+    },
+    "RecordingStatus": {
+      "description": "How a recorded build ended. Only `completed` is a full, uninterrupted build.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "completed",
+            "build-failed",
+            "cancelled",
+            "timed-out"
+          ]
+        },
+        {
+          "description": "The build could not be stopped within the bounded fallback.",
+          "type": "string",
+          "const": "stop-failed"
+        }
       ]
     },
     "Report": {
@@ -138,12 +547,17 @@
         "changed-metadata",
         "upstream-link",
         "changed-key",
-        "same-key-miss"
+        "same-key-miss",
+        "missing-evidence"
       ]
     },
     "Run": {
       "type": "object",
       "properties": {
+        "capture": {
+          "description": "Provenance and per-capability completeness of this build's evidence.",
+          "$ref": "#/$defs/Capture"
+        },
         "durationMs": {
           "type": [
             "number",
@@ -155,6 +569,17 @@
         "id": {
           "type": "string",
           "maxLength": 1024
+        },
+        "recording": {
+          "description": "What RebuildLens observed when it ran this build itself; absent for imported summaries.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Recording"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "tool": {
           "type": "string",
@@ -169,7 +594,8 @@
       "required": [
         "id",
         "tool",
-        "version"
+        "version",
+        "capture"
       ]
     },
     "Task": {

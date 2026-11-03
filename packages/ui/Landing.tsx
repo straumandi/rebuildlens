@@ -18,7 +18,7 @@ import { parseReport } from '../contracts';
 const repository = 'https://github.com/straumandi/rebuildlens';
 const sample = parseReport(recordedSample, 'The bundled example');
 const firstChange = sample.tasks[0].changes[0];
-const setup = 'pnpm install\npnpm build:web\ncargo run -- demo';
+const setup = 'pnpm install --frozen-lockfile\npnpm build:web\ncargo run -- demo';
 
 function EvidencePreview() {
   return (
@@ -213,7 +213,7 @@ export function Landing({ children }: { children: ReactNode }) {
           </div>
           {children}
           <p className="explorer-note">
-            <LockKeyhole size={14} /> Interactive source preview · Evidence only · No build commands
+            <LockKeyhole size={14} /> Recorded real Turbo builds · Evidence only · No build commands
             executed
           </p>
         </section>
@@ -230,8 +230,9 @@ export function Landing({ children }: { children: ReactNode }) {
               to configure.
             </p>
             <p className="setup-requirements">
-              Early source preview. Requires Rust stable, Node 22.16+ and pnpm. No published package
-              yet; the repository is private during incubation.
+              No release is published yet. Verified preview archives need no Node, Rust, pnpm or
+              Turbo to compare summaries. Building from source requires Rust 1.99.1, Node 22.16+ and
+              pnpm 11.25.0.
             </p>
             <a className="text-link" href={`${repository}/blob/main/README.md`}>
               Read the setup guide <ArrowUpRight size={16} />
@@ -244,11 +245,11 @@ export function Landing({ children }: { children: ReactNode }) {
               </span>
               <Copy value={setup} label="Copy commands" />
             </div>
-            <pre>
+            <pre role="region" aria-label="Setup commands" tabIndex={0}>
               <code>
                 <span className="terminal-comment"># Start with the recorded demo</span>
                 {'\n'}
-                <span>$ </span>pnpm install{'\n'}
+                <span>$ </span>pnpm install --frozen-lockfile{'\n'}
                 <span>$ </span>pnpm build:web{'\n'}
                 <span>$ </span>cargo run -- demo
               </code>
@@ -270,8 +271,12 @@ export function Landing({ children }: { children: ReactNode }) {
           <div>
             {[
               [
+                'Can I run it in CI?',
+                'Yes. compare --json prints a versioned report, a normal cache miss exits 0, and --fail-on regression is an explicit opt-in to fail on lost cache reuse. The repository documents a GitHub Actions example that uploads the redacted report without a hosted service or write token.',
+              ],
+              [
                 'Does it support my Next.js or React project?',
-                'The initial adapter compares Turbo task-cache evidence. React, Next.js, and Node projects using Turbo can participate. Standalone Next.js internals, runtime caches, Nx, and Gradle are future adapters.',
+                'The initial adapter compares Turbo task-cache evidence. React, Next.js, and Node projects using Turbo can participate. Standalone Next.js has coarse build evidence only: no compiler cache hit/miss causes and no standalone adapter. Its feasibility report awaits owner review. Runtime caches, Nx, and Gradle remain future work.',
               ],
               [
                 'Does every miss mean wasted work?',
