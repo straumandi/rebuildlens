@@ -4,6 +4,7 @@ All notable changes to RebuildLens are recorded here. Versions follow [Semantic 
 
 ## Unreleased
 
+- Compatibility matrix (`pnpm compat:matrix`): real Next.js, React + Vite and Node service builds verified on Turbo 2.9.18, 2.10.13 and 2.11.10 with npm workspaces and on 2.11.10 with pnpm workspaces. Reports from other Turbo versions carry an "unverified" warning. See docs/TURBO_COMPATIBILITY.md.
 - The capture picker shows a loading status and, for a folder without two comparable captures, the exact `record` command to run next.
 - Pixel-exact visual baselines for app/site views and launch states in a digest-pinned Playwright container (`pnpm test:visual`), and live journeys against the packaged binary (`pnpm test:packaged-ui`), both in CI. Manual accessibility record in docs/ACCESSIBILITY.md.
 - `rebuildlens open <folder>` lists capture bundles with origin, build status, Turbo version, task count and completeness, and compares a chosen pair in the browser. Interrupted, empty, partial and unsupported captures show a next action; a pending comparison keeps the previous result.

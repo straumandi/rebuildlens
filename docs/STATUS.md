@@ -27,6 +27,6 @@ Visual baselines run in a pinned container ([visual testing](VISUAL_TESTING.md))
 
 ## Next
 
-Release work still open: conservative explanation invariants (#9, open PR #27), release-quality UI states and visual baselines (#11), additional Turbo versions on real Next.js/React/Node layouts (#14), remaining trust/contract hardening (#4, #5), the published-binary gates (#6) and the owner-operated publication checklist (#15). Later: Nx and Gradle adapters and runtime-cache diagnostics (#16–#18). Do not equate task-cache evidence with inner framework cache behavior.
+Real Next.js/React/Node layouts are verified on Turbo 2.9.18, 2.10.13 and 2.11.10 with npm and on 2.11.10 with pnpm ([matrix](TURBO_COMPATIBILITY.md), #14). Release work still open: release-quality UI states and visual baselines (#11) and the owner-operated publication checklist (#15). Later: Nx and Gradle adapters and runtime-cache diagnostics (#16–#18). Do not equate task-cache evidence with inner framework cache behavior.
 
 No release, package or Pages publication has been performed; the repository stays private until Andi decides otherwise.
