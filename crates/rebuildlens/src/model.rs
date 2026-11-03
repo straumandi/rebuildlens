@@ -341,6 +341,10 @@ pub fn analyze_evidence(before: Evidence, after: Evidence) -> Result<Report> {
     let (before_run, after_run) = (run(a, before.recording)?, run(b, after.recording)?);
     let mut warnings=vec!["Task cache evidence only. Inner Next.js compiler/runtime caches were not observed. Input fingerprints do not reveal file text or prove an input is unnecessary.".into()];
     warnings.extend(comparability);
+    // Both builds share one Turbo version (checked by `comparability`).
+    if let Some(warning) = capture::unverified_turbo(&before_run.capture.tool_version) {
+        warnings.push(warning);
+    }
     for (label, r) in [("First", &before_run), ("Second", &after_run)] {
         if let Some(recording) = &r.recording
             && recording.status != RecordingStatus::Completed
@@ -658,6 +662,26 @@ mod tests {
         let web = report.tasks.iter().find(|t| t.id == "web#build").unwrap();
         assert!(web.changed_dependencies.is_empty());
         assert_eq!(web.rule, Rule::ChangedKey);
+    }
+    #[test]
+    fn unverified_turbo_versions_are_named_in_the_report() {
+        let verified = analyze(pair(summary("a", "x", "HIT"), summary("b", "y", "MISS"))).unwrap();
+        assert!(
+            !verified
+                .warnings
+                .iter()
+                .any(|w| w.contains("not in the verified set"))
+        );
+        let (mut a, mut b) = (summary("a", "x", "HIT"), summary("b", "y", "MISS"));
+        a["turboVersion"] = json!("2.8.0");
+        b["turboVersion"] = json!("2.8.0");
+        let report = analyze(pair(a, b)).unwrap();
+        assert!(
+            report
+                .warnings
+                .iter()
+                .any(|w| w.contains("Turbo 2.8.0 is not in the verified set"))
+        );
     }
     #[test]
     fn files_explain_changed_evidence() {

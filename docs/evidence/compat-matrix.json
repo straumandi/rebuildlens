@@ -1,0 +1,409 @@
+{
+  "recordedAt": "2026-10-26T08:54:02.476Z",
+  "platform": "darwin-arm64",
+  "node": "v22.21.0",
+  "results": [
+    {
+      "packageManager": "npm",
+      "turbo": "2.9.18",
+      "layout": "npm workspaces: apps/{web,app,api}, packages/ui",
+      "versions": {
+        "next": "16.4.3",
+        "react": "19.3.1",
+        "vite": "7.3.7",
+        "plugin": "5.2.0",
+        "ts": "5.9.3",
+        "node": "v22.21.0"
+      },
+      "firstRebuild": [
+        {
+          "id": "@compat/web#build",
+          "rule": "changed-input",
+          "changed": ["next-env.d.ts", "tsconfig.json"]
+        },
+        {
+          "id": "@compat/web#test",
+          "rule": "changed-input",
+          "changed": ["next-env.d.ts", "tsconfig.json"]
+        }
+      ],
+      "tasks": [
+        "@compat/api#build",
+        "@compat/api#test",
+        "@compat/app#build",
+        "@compat/app#test",
+        "@compat/ui#build",
+        "@compat/ui#test",
+        "@compat/web#build",
+        "@compat/web#test"
+      ],
+      "investigations": {
+        "unchanged": [
+          ["@compat/web#build", "MISS", "changed-input"],
+          ["@compat/web#test", "MISS", "changed-input"],
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"],
+          ["@compat/app#build", "HIT", "reused"],
+          ["@compat/app#test", "HIT", "reused"],
+          ["@compat/ui#build", "HIT", "reused"],
+          ["@compat/ui#test", "HIT", "reused"]
+        ],
+        "settled": [
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"],
+          ["@compat/app#build", "HIT", "reused"],
+          ["@compat/app#test", "HIT", "reused"],
+          ["@compat/ui#build", "HIT", "reused"],
+          ["@compat/ui#test", "HIT", "reused"],
+          ["@compat/web#build", "HIT", "reused"],
+          ["@compat/web#test", "HIT", "reused"]
+        ],
+        "sharedEdit": [
+          ["@compat/ui#build", "MISS", "changed-input"],
+          ["@compat/ui#test", "MISS", "changed-input"],
+          ["@compat/app#build", "MISS", "upstream-link"],
+          ["@compat/app#test", "MISS", "upstream-link"],
+          ["@compat/web#build", "MISS", "upstream-link"],
+          ["@compat/web#test", "MISS", "upstream-link"],
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"]
+        ],
+        "nonInputEdit": [
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"],
+          ["@compat/app#build", "HIT", "reused"],
+          ["@compat/app#test", "HIT", "reused"],
+          ["@compat/ui#build", "HIT", "reused"],
+          ["@compat/ui#test", "HIT", "reused"],
+          ["@compat/web#build", "HIT", "reused"],
+          ["@compat/web#test", "HIT", "reused"]
+        ],
+        "relocated": [
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"],
+          ["@compat/app#build", "HIT", "reused"],
+          ["@compat/app#test", "HIT", "reused"],
+          ["@compat/ui#build", "HIT", "reused"],
+          ["@compat/ui#test", "HIT", "reused"],
+          ["@compat/web#build", "HIT", "reused"],
+          ["@compat/web#test", "HIT", "reused"]
+        ],
+        "undeclaredOutput": {
+          "rule": "changed-input",
+          "changedOutFiles": 17,
+          "title": "Declared file inputs changed."
+        }
+      },
+      "timingMs": {
+        "coldBuild": 4400,
+        "cachedBuildMedian": 66,
+        "recordedCachedBuildMedian": 96
+      },
+      "compareMaxRssMiB": 7,
+      "passed": true
+    },
+    {
+      "packageManager": "npm",
+      "turbo": "2.10.13",
+      "layout": "npm workspaces: apps/{web,app,api}, packages/ui",
+      "versions": {
+        "next": "16.4.3",
+        "react": "19.3.1",
+        "vite": "7.3.7",
+        "plugin": "5.2.0",
+        "ts": "5.9.3",
+        "node": "v22.21.0"
+      },
+      "firstRebuild": [
+        {
+          "id": "@compat/web#build",
+          "rule": "changed-input",
+          "changed": ["next-env.d.ts", "tsconfig.json"]
+        },
+        {
+          "id": "@compat/web#test",
+          "rule": "changed-input",
+          "changed": ["next-env.d.ts", "tsconfig.json"]
+        }
+      ],
+      "tasks": [
+        "@compat/api#build",
+        "@compat/api#test",
+        "@compat/app#build",
+        "@compat/app#test",
+        "@compat/ui#build",
+        "@compat/ui#test",
+        "@compat/web#build",
+        "@compat/web#test"
+      ],
+      "investigations": {
+        "unchanged": [
+          ["@compat/web#build", "MISS", "changed-input"],
+          ["@compat/web#test", "MISS", "changed-input"],
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"],
+          ["@compat/app#build", "HIT", "reused"],
+          ["@compat/app#test", "HIT", "reused"],
+          ["@compat/ui#build", "HIT", "reused"],
+          ["@compat/ui#test", "HIT", "reused"]
+        ],
+        "settled": [
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"],
+          ["@compat/app#build", "HIT", "reused"],
+          ["@compat/app#test", "HIT", "reused"],
+          ["@compat/ui#build", "HIT", "reused"],
+          ["@compat/ui#test", "HIT", "reused"],
+          ["@compat/web#build", "HIT", "reused"],
+          ["@compat/web#test", "HIT", "reused"]
+        ],
+        "sharedEdit": [
+          ["@compat/ui#build", "MISS", "changed-input"],
+          ["@compat/ui#test", "MISS", "changed-input"],
+          ["@compat/app#build", "MISS", "upstream-link"],
+          ["@compat/app#test", "MISS", "upstream-link"],
+          ["@compat/web#build", "MISS", "upstream-link"],
+          ["@compat/web#test", "MISS", "upstream-link"],
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"]
+        ],
+        "nonInputEdit": [
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"],
+          ["@compat/app#build", "HIT", "reused"],
+          ["@compat/app#test", "HIT", "reused"],
+          ["@compat/ui#build", "HIT", "reused"],
+          ["@compat/ui#test", "HIT", "reused"],
+          ["@compat/web#build", "HIT", "reused"],
+          ["@compat/web#test", "HIT", "reused"]
+        ],
+        "relocated": [
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"],
+          ["@compat/app#build", "HIT", "reused"],
+          ["@compat/app#test", "HIT", "reused"],
+          ["@compat/ui#build", "HIT", "reused"],
+          ["@compat/ui#test", "HIT", "reused"],
+          ["@compat/web#build", "HIT", "reused"],
+          ["@compat/web#test", "HIT", "reused"]
+        ],
+        "undeclaredOutput": {
+          "rule": "changed-input",
+          "changedOutFiles": 17,
+          "title": "Declared file inputs changed."
+        }
+      },
+      "timingMs": {
+        "coldBuild": 4502,
+        "cachedBuildMedian": 50,
+        "recordedCachedBuildMedian": 105
+      },
+      "compareMaxRssMiB": 7,
+      "passed": true
+    },
+    {
+      "packageManager": "npm",
+      "turbo": "2.11.10",
+      "layout": "npm workspaces: apps/{web,app,api}, packages/ui",
+      "versions": {
+        "next": "16.4.3",
+        "react": "19.3.1",
+        "vite": "7.3.7",
+        "plugin": "5.2.0",
+        "ts": "5.9.3",
+        "node": "v22.21.0"
+      },
+      "firstRebuild": [
+        {
+          "id": "@compat/web#build",
+          "rule": "changed-input",
+          "changed": ["next-env.d.ts", "tsconfig.json"]
+        },
+        {
+          "id": "@compat/web#test",
+          "rule": "changed-input",
+          "changed": ["next-env.d.ts", "tsconfig.json"]
+        }
+      ],
+      "tasks": [
+        "@compat/api#build",
+        "@compat/api#test",
+        "@compat/app#build",
+        "@compat/app#test",
+        "@compat/ui#build",
+        "@compat/ui#test",
+        "@compat/web#build",
+        "@compat/web#test"
+      ],
+      "investigations": {
+        "unchanged": [
+          ["@compat/web#build", "MISS", "changed-input"],
+          ["@compat/web#test", "MISS", "changed-input"],
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"],
+          ["@compat/app#build", "HIT", "reused"],
+          ["@compat/app#test", "HIT", "reused"],
+          ["@compat/ui#build", "HIT", "reused"],
+          ["@compat/ui#test", "HIT", "reused"]
+        ],
+        "settled": [
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"],
+          ["@compat/app#build", "HIT", "reused"],
+          ["@compat/app#test", "HIT", "reused"],
+          ["@compat/ui#build", "HIT", "reused"],
+          ["@compat/ui#test", "HIT", "reused"],
+          ["@compat/web#build", "HIT", "reused"],
+          ["@compat/web#test", "HIT", "reused"]
+        ],
+        "sharedEdit": [
+          ["@compat/ui#build", "MISS", "changed-input"],
+          ["@compat/ui#test", "MISS", "changed-input"],
+          ["@compat/app#build", "MISS", "upstream-link"],
+          ["@compat/app#test", "MISS", "upstream-link"],
+          ["@compat/web#build", "MISS", "upstream-link"],
+          ["@compat/web#test", "MISS", "upstream-link"],
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"]
+        ],
+        "nonInputEdit": [
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"],
+          ["@compat/app#build", "HIT", "reused"],
+          ["@compat/app#test", "HIT", "reused"],
+          ["@compat/ui#build", "HIT", "reused"],
+          ["@compat/ui#test", "HIT", "reused"],
+          ["@compat/web#build", "HIT", "reused"],
+          ["@compat/web#test", "HIT", "reused"]
+        ],
+        "relocated": [
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"],
+          ["@compat/app#build", "HIT", "reused"],
+          ["@compat/app#test", "HIT", "reused"],
+          ["@compat/ui#build", "HIT", "reused"],
+          ["@compat/ui#test", "HIT", "reused"],
+          ["@compat/web#build", "HIT", "reused"],
+          ["@compat/web#test", "HIT", "reused"]
+        ],
+        "undeclaredOutput": {
+          "rule": "changed-input",
+          "changedOutFiles": 17,
+          "title": "Declared file inputs changed."
+        }
+      },
+      "timingMs": {
+        "coldBuild": 4388,
+        "cachedBuildMedian": 50,
+        "recordedCachedBuildMedian": 104
+      },
+      "compareMaxRssMiB": 7,
+      "passed": true
+    },
+    {
+      "packageManager": "pnpm",
+      "turbo": "2.11.10",
+      "layout": "pnpm workspaces: apps/{web,app,api}, packages/ui",
+      "versions": {
+        "next": "16.4.3",
+        "react": "19.3.1",
+        "vite": "7.3.7",
+        "plugin": "5.2.0",
+        "ts": "5.9.3",
+        "node": "v22.21.0"
+      },
+      "firstRebuild": [
+        {
+          "id": "@compat/web#build",
+          "rule": "changed-input",
+          "changed": ["next-env.d.ts", "tsconfig.json"]
+        },
+        {
+          "id": "@compat/web#test",
+          "rule": "changed-input",
+          "changed": ["next-env.d.ts", "tsconfig.json"]
+        }
+      ],
+      "tasks": [
+        "@compat/api#build",
+        "@compat/api#test",
+        "@compat/app#build",
+        "@compat/app#test",
+        "@compat/ui#build",
+        "@compat/ui#test",
+        "@compat/web#build",
+        "@compat/web#test"
+      ],
+      "investigations": {
+        "unchanged": [
+          ["@compat/web#build", "MISS", "changed-input"],
+          ["@compat/web#test", "MISS", "changed-input"],
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"],
+          ["@compat/app#build", "HIT", "reused"],
+          ["@compat/app#test", "HIT", "reused"],
+          ["@compat/ui#build", "HIT", "reused"],
+          ["@compat/ui#test", "HIT", "reused"]
+        ],
+        "settled": [
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"],
+          ["@compat/app#build", "HIT", "reused"],
+          ["@compat/app#test", "HIT", "reused"],
+          ["@compat/ui#build", "HIT", "reused"],
+          ["@compat/ui#test", "HIT", "reused"],
+          ["@compat/web#build", "HIT", "reused"],
+          ["@compat/web#test", "HIT", "reused"]
+        ],
+        "sharedEdit": [
+          ["@compat/ui#build", "MISS", "changed-input"],
+          ["@compat/ui#test", "MISS", "changed-input"],
+          ["@compat/app#build", "MISS", "upstream-link"],
+          ["@compat/app#test", "MISS", "upstream-link"],
+          ["@compat/web#build", "MISS", "upstream-link"],
+          ["@compat/web#test", "MISS", "upstream-link"],
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"]
+        ],
+        "nonInputEdit": [
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"],
+          ["@compat/app#build", "HIT", "reused"],
+          ["@compat/app#test", "HIT", "reused"],
+          ["@compat/ui#build", "HIT", "reused"],
+          ["@compat/ui#test", "HIT", "reused"],
+          ["@compat/web#build", "HIT", "reused"],
+          ["@compat/web#test", "HIT", "reused"]
+        ],
+        "relocated": [
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"],
+          ["@compat/app#build", "HIT", "reused"],
+          ["@compat/app#test", "HIT", "reused"],
+          ["@compat/ui#build", "HIT", "reused"],
+          ["@compat/ui#test", "HIT", "reused"],
+          ["@compat/web#build", "HIT", "reused"],
+          ["@compat/web#test", "HIT", "reused"]
+        ],
+        "undeclaredOutput": {
+          "rule": "changed-input",
+          "changedOutFiles": 17,
+          "title": "Declared file inputs changed."
+        }
+      },
+      "timingMs": {
+        "coldBuild": 6104,
+        "cachedBuildMedian": 60,
+        "recordedCachedBuildMedian": 117
+      },
+      "compareMaxRssMiB": 7,
+      "passed": true
+    }
+  ],
+  "scale": {
+    "tasks": 2004,
+    "compareMs": 261,
+    "compareMaxRssMiB": 28,
+    "summaryBytes": 1479378
+  }
+}

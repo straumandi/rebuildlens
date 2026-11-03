@@ -51,7 +51,7 @@ test('recorded workflow, themes, export, and mobile', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: preview('app-mobile.png'), fullPage: true });
 });
-test('live Rust session and two-summary import', async ({ page }) => {
+test('live Rust session and two-summary import @live', async ({ page }) => {
   const s = await session();
   try {
     await page.goto(s.url);
@@ -367,7 +367,7 @@ test('refreshing captures preserves unavailable selections explicitly and blocks
   }
 });
 for (const theme of ['light', 'dark'] as const) {
-  test(`capture folder: choose, compare, keep the previous result while pending, reopen offline (${theme})`, async ({
+  test(`capture folder: choose, compare, keep the previous result while pending, reopen offline (${theme}) @live`, async ({
     page,
   }) => {
     const dir = await captureFolder();
@@ -456,3 +456,73 @@ for (const theme of ['light', 'dark'] as const) {
     }
   });
 }
+
+test('reflow at 320 CSS pixels (400% zoom) keeps app and site usable without sideways scrolling', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const url of ['/', 'http://127.0.0.1:5174/rebuildlens/']) {
+    await page.goto(url);
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+    // Name what overflows, so a failure on another font stack explains itself.
+    const overflowing = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('body *')]
+        .filter((el) => {
+          const box = el.getBoundingClientRect();
+          const parent = el.parentElement?.getBoundingClientRect();
+          return (
+            box.width > 0 &&
+            box.right > innerWidth + 1 &&
+            (!parent || parent.right <= innerWidth + 1) &&
+            !el.closest('.sr-only,.skip')
+          );
+        })
+        .map((el) => `${el.tagName.toLowerCase()}.${String(el.className)}`),
+    );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      `${url}: ${overflowing.join(', ')}`,
+    ).toBe(true);
+  }
+});
+
+test('keyboard only: find a task, follow a dependency, export and return focus', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to comparison' })).toBeFocused();
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('web');
+  const web = page.getByRole('button', { name: /@fixture\/web build/ });
+  for (let i = 0; i < 10 && !(await web.evaluate((el) => el === document.activeElement)); i++)
+    await page.keyboard.press('Tab');
+  await expect(web).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'An upstream task hash changed.' })).toBeVisible();
+  const tab = page.getByRole('tab', { name: /Differences/ });
+  await tab.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: /Dependencies/ })).toBeFocused();
+  const exportButton = page.getByRole('button', { name: 'Export', exact: true });
+  await exportButton.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(exportButton).toBeFocused();
+});
+
+test('reduced motion: no endless decorative animation', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const url of ['/', 'http://127.0.0.1:5174/rebuildlens/']) {
+    await page.goto(url);
+    const moving = await page.evaluate(
+      () =>
+        [...document.querySelectorAll<HTMLElement>('body *')].filter((el) => {
+          const s = getComputedStyle(el);
+          return parseFloat(s.animationDuration) > 0.01 && s.animationIterationCount === 'infinite';
+        }).length,
+    );
+    expect(moving, url).toBe(0);
+  }
+});

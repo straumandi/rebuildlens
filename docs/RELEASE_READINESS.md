@@ -9,17 +9,17 @@ visibility, release, package or Pages change was made. Every step in
 
 ## Readiness at a glance
 
-| Area                    | State                                                                                                                                                  |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Launch issues           | **Not ready.** Checked 3 November 2026. Open: #11 (PR #46 in review), #14 (PR #43 in review), #15 (this checklist). #4, #5, #6, #9 and #12 are closed  |
-| Required PR gate        | Ruleset "Protect main" active: PR required, `quality-gate` check required, review threads resolved, no deletion or force push                          |
-| Secrets in history      | None found by pattern scan; full `gitleaks git` history scan **pending** (see below)                                                                   |
-| Personal data           | **Owner decision:** an institutional e-mail address is the author of 39 commits                                                                        |
-| Release artifacts       | macOS arm64 archive audited: no build-machine paths, credentials or session tokens; Linux x64 must be inspected from the release dry run               |
-| Static site             | Recorded real Turbo fixture only, `/rebuildlens/` base path, one origin and no API calls (tested); setup copy corrected in #41                         |
-| Private security intake | **Blocked:** private-vulnerability-reporting API returns 404; no route verified ([SECURITY.md](../SECURITY.md))                                        |
-| Pages capability        | **Unconfirmed:** no Pages site exists and the account plan is not visible to the API token; private-repository Pages needs a paid plan                 |
-| Package names           | No npm package or crate is planned for v0.1. The names were unregistered on 23 October 2026 ([releasing](RELEASING.md)); availability is not ownership |
+| Area                    | State                                                                                                                                                                         |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Launch issues           | **Not ready.** Checked 3 November 2026. Open: #14 (compatibility matrix merged in PR #43; issue not yet closed), #15 (this checklist). #4, #5, #6, #9, #11 and #12 are closed |
+| Required PR gate        | Ruleset "Protect main" active: PR required, `quality-gate` check required, review threads resolved, no deletion or force push                                                 |
+| Secrets in history      | None found by pattern scan; full `gitleaks git` history scan **pending** (see below)                                                                                          |
+| Personal data           | **Owner decision:** an institutional e-mail address is the author of 39 commits                                                                                               |
+| Release artifacts       | macOS arm64 archive audited: no build-machine paths, credentials or session tokens; Linux x64 must be inspected from the release dry run                                      |
+| Static site             | Recorded real Turbo fixture only, `/rebuildlens/` base path, one origin and no API calls (tested); setup copy corrected in #41                                                |
+| Private security intake | **Blocked:** private-vulnerability-reporting API returns 404; no route verified ([SECURITY.md](../SECURITY.md))                                                               |
+| Pages capability        | **Unconfirmed:** no Pages site exists and the account plan is not visible to the API token; private-repository Pages needs a paid plan                                        |
+| Package names           | No npm package or crate is planned for v0.1. The names were unregistered on 23 October 2026 ([releasing](RELEASING.md)); availability is not ownership                        |
 
 ## Audit: repository history
 
