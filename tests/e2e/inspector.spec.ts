@@ -127,6 +127,22 @@ test('site explorer, accessibility and mobile', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: preview('site-mobile.png'), fullPage: true });
 });
+test('project site uses only bundled recorded data and states the release boundary', async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  page.on('request', (request) => requests.push(request.url()));
+  await page.goto('http://127.0.0.1:5174/rebuildlens/');
+  await page.getByRole('link', { name: 'Explore the comparison' }).click();
+  await expect(page.getByRole('heading', { name: 'Declared file inputs changed.' })).toBeVisible();
+  // No visitor upload, hosted execution or local session: one origin and no API calls.
+  expect(requests.filter((url) => new URL(url).origin !== 'http://127.0.0.1:5174')).toEqual([]);
+  expect(requests.filter((url) => new URL(url).pathname.includes('/api/'))).toEqual([]);
+  await expect(page.getByText('No release is published yet.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Setup commands' })).toContainText(
+    'pnpm install --frozen-lockfile',
+  );
+});
 async function smallestVisibleFontSize(page: import('@playwright/test').Page) {
   return page.evaluate(() => {
     let min = Infinity;
