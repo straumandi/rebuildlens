@@ -3,7 +3,7 @@
 Exact versions and layouts validated end to end with real builds. Reproduce with
 `cargo build --locked && pnpm compat:matrix --out docs/evidence/compat-matrix.json`; the
 script builds a temporary monorepo, installs it from the npm registry and never touches
-your projects. Last recording: [evidence/compat-matrix.json](evidence/compat-matrix.json),
+your projects. Last recording: [evidence/compat-matrix.json](evidence/compat-matrix.json), 3 November 2026 on merged `main`,
 macOS 27 arm64, Node 22.21.0.
 
 ## Verified
@@ -53,13 +53,13 @@ baseline) are addressed here and in the documentation PR for #12.
 
 ## Performance on this machine
 
-| Measurement                                                          | Observed                                                                               |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Cold build of the eight tasks                                        | 4.4–6.1 s                                                                              |
-| Fully cached build, direct (median of 3)                             | 50–66 ms                                                                               |
-| Same cached build through `rebuildlens record` (median of 3)         | 96–117 ms: about 30–60 ms of recording overhead (git revision, bounded logs, manifest) |
-| `compare` of the eight-task summaries, peak memory                   | 7 MiB                                                                                  |
-| `compare` of a 2 004-task graph (1.5 MB summary), time / peak memory | 0.26–0.64 s / 28–30 MiB                                                                |
+| Measurement                                                          | Observed                                                                              |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Cold build of the eight tasks                                        | 4.1–5.6 s                                                                             |
+| Fully cached build, direct (median of 3)                             | 43–65 ms                                                                              |
+| Same cached build through `rebuildlens record` (median of 3)         | 68–92 ms: about 23–29 ms of recording overhead (git revision, bounded logs, manifest) |
+| `compare` of the eight-task summaries, peak memory                   | 7 MiB                                                                                 |
+| `compare` of a 2 004-task graph (1.5 MB summary), time / peak memory | 0.23 s / 30 MiB                                                                       |
 
 These are single-machine observations, not guarantees. No bottleneck needed fixing at this
 scale; the 8 MiB summary limit (about 10 000 tasks of this shape) stays the bound.

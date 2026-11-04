@@ -1,5 +1,5 @@
 {
-  "recordedAt": "2026-10-26T08:54:02.476Z",
+  "recordedAt": "2026-11-03T09:50:40.127Z",
   "platform": "darwin-arm64",
   "node": "v22.21.0",
   "results": [
@@ -95,9 +95,9 @@
         }
       },
       "timingMs": {
-        "coldBuild": 4400,
-        "cachedBuildMedian": 66,
-        "recordedCachedBuildMedian": 96
+        "coldBuild": 4680,
+        "cachedBuildMedian": 53,
+        "recordedCachedBuildMedian": 76
       },
       "compareMaxRssMiB": 7,
       "passed": true
@@ -194,9 +194,9 @@
         }
       },
       "timingMs": {
-        "coldBuild": 4502,
-        "cachedBuildMedian": 50,
-        "recordedCachedBuildMedian": 105
+        "coldBuild": 4054,
+        "cachedBuildMedian": 49,
+        "recordedCachedBuildMedian": 78
       },
       "compareMaxRssMiB": 7,
       "passed": true
@@ -293,9 +293,9 @@
         }
       },
       "timingMs": {
-        "coldBuild": 4388,
-        "cachedBuildMedian": 50,
-        "recordedCachedBuildMedian": 104
+        "coldBuild": 4593,
+        "cachedBuildMedian": 43,
+        "recordedCachedBuildMedian": 68
       },
       "compareMaxRssMiB": 7,
       "passed": true
@@ -392,9 +392,9 @@
         }
       },
       "timingMs": {
-        "coldBuild": 6104,
-        "cachedBuildMedian": 60,
-        "recordedCachedBuildMedian": 117
+        "coldBuild": 5629,
+        "cachedBuildMedian": 65,
+        "recordedCachedBuildMedian": 92
       },
       "compareMaxRssMiB": 7,
       "passed": true
@@ -402,8 +402,8 @@
   ],
   "scale": {
     "tasks": 2004,
-    "compareMs": 261,
-    "compareMaxRssMiB": 28,
+    "compareMs": 234,
+    "compareMaxRssMiB": 30,
     "summaryBytes": 1479378
   }
 }
