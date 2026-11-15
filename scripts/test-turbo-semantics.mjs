@@ -6,6 +6,9 @@ import path from 'node:path';
 import { spawnSync, spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 const root = path.resolve(import.meta.dirname, '..');
+const expectedTurbo = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
+  .devDependencies.turbo;
+assert.match(expectedTurbo, /^\d+\.\d+\.\d+$/, 'The tested Turbo producer must be exactly pinned');
 const temp = await realpath(await mkdtemp(path.join(tmpdir(), 'rebuildlens-semantics-')));
 const turbo = path.join(root, 'node_modules/.bin/turbo');
 const put = async (name, value) => {
@@ -104,7 +107,11 @@ async function capture(name, flags = [], extraEnv = {}, expectedCode = 0) {
   const files = (await readdir(path.join(temp, '.turbo/runs'))).filter((f) => !known.has(f));
   assert.equal(files.length, 1, 'Each native run must produce exactly one fresh summary');
   const summary = JSON.parse(await readFile(path.join(temp, '.turbo/runs', files[0]), 'utf8'));
-  assert.equal(summary.turboVersion, '2.10.13');
+  assert.equal(
+    summary.turboVersion,
+    expectedTurbo,
+    'Summary must identify the pinned Turbo producer',
+  );
   const record = {
     name,
     summary: sanitized(summary),
