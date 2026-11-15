@@ -9,7 +9,7 @@ const preview = (name: string) =>
   process.env.PREVIEW_DIR ? path.join(process.env.PREVIEW_DIR, name) : test.info().outputPath(name);
 async function audit(page: import('@playwright/test').Page) {
   const a = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
     .analyze();
   expect(a.violations).toEqual([]);
   await page.evaluate(() => {
