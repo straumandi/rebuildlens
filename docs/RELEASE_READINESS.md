@@ -1,5 +1,19 @@
 # v0.1 release readiness and owner publication sequence (#15)
 
+## Current candidate preparation - 15 November 2026
+
+Based on main `4c2c98e`; the PR records the final tested head and fresh CI. All functional launch issues are closed. Publication preparation (#15) and release tracker #19 remain open. This is the recommended first 0.1 candidate: comparison and inspection require no Node, Rust, Turbo or Docker installation.
+
+- Full fetched history: pinned Gitleaks 8.30.1 scanned 117 commits with `git --log-opts=--all --redact` and found no leaks. This covers fetched refs at this audit time, not future commits, unfetched refs or third-party services. The PR security workflow scans the current source tree; repeat the full-history audit on the final publication refs.
+- Package acceptance now checks **both** archive and inventory checksums, exact embedded/sidecar inventory bytes, product/version and source provenance, and every shipped file for this builder's checkout/home paths.
+- Inventory properties `sourceCommit`, `sourceTree` and `sourceDirty` identify the source base and whether local changes were present. A dirty build is development evidence; the owner must use a clean reviewed commit for publication. Checksums and this metadata are not signatures or third-party attestations.
+- Repository settings were read, not changed: private, no Pages site, no topics. History rewriting, private security-intake verification, visibility, release publication and Pages remain owner-operated steps. The prior owner decision about author e-mail is preserved; no history was rewritten.
+- Final native archive, browser and CI evidence is linked in the PR and the [candidate plan](plans/V01_RELEASE_CANDIDATE.md). An unrun or failed check is still a blocker.
+
+## Earlier preparation record
+
+The following dated audit is retained for history; its open-issue counts, versions and pending scans are **not** the current candidate verdict. Use the current section and final PR evidence above.
+
 Prepared 26 October 2026 on the #12 documentation branch, based on `main` at
 `ce6bd3d`, whose Engineering quality run
 [40250665818](https://github.com/straumandi/rebuildlens/actions/runs/40250665818)
