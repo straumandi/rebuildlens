@@ -6,6 +6,6 @@ Highest-risk surfaces: dry-run versus actual-run classification; missing fingerp
 
 Outstanding follow-ups: stronger capture provenance/completeness, smaller UI feature modules, fresh CI and real-project compatibility. Do not present task-cache support as all Next.js caching support. Cache status, rule and difference kind are Rust enums generated into TypeScript unions; the browser validates every report against the generated contract (docs/plans/GENERATED_CONTRACTS.md). An unrecognized Turbo cache status becomes `UNKNOWN` with the `unknown` rule, never a miss.
 
-`pnpm test:adapter` now runs three real Turbo 2.10.13 builds in a temporary workspace and requires cached, changed-input and upstream-link findings without rewriting committed examples. `pnpm check` includes it. Integration tests require the production web build first; the shared check runner enforces that dependency.
+`pnpm test:adapter` now runs three real builds using the exact Turbo version pinned in package.json in a temporary workspace and requires cached, changed-input and upstream-link findings without rewriting committed examples. `pnpm check` includes it. Integration tests require the production web build first; the shared check runner enforces that dependency.
 
 Trust boundaries and residual risks: [THREAT_MODEL.md](THREAT_MODEL.md). New endpoints, inputs and exports update it with their tests.
