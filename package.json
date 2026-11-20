@@ -54,7 +54,7 @@
     "json-schema-to-typescript": "16.0.0",
     "oxfmt": "0.75.0",
     "oxlint": "1.88.0",
-    "oxlint-tsgolint": "7.0.2005",
+    "oxlint-tsgolint": "7.0.2007",
     "tailwindcss": "4.3.4",
     "turbo": "2.11.10",
     "typescript": "7.0.2",
