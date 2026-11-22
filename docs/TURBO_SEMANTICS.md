@@ -6,7 +6,7 @@ output bytes. Imported evidence never executes commands. The manifest/completene
 comparability parser is separate #8 work; this PR changes only explanation rules
 and their corpus. The committed native recording uses Turbo **2.10.13**, summary **1**.
 The executable corpus verifies the exact producer in `package.json` (currently
-**2.11.10**) against the same semantic oracles without rewriting that recording.
+**2.11.11**) against the same semantic oracles without rewriting that recording.
 Other 2.x versions accepted by the parser are not established by these runs.
 
 ## Stable vocabulary and precedence
