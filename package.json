@@ -55,7 +55,7 @@
     "oxfmt": "0.79.0",
     "oxlint": "1.88.0",
     "oxlint-tsgolint": "7.0.2007",
-    "tailwindcss": "4.3.4",
+    "tailwindcss": "4.3.5",
     "turbo": "2.11.11",
     "typescript": "7.0.2",
     "vite": "^8.3.8"
