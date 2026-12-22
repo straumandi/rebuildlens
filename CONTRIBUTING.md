@@ -1,6 +1,6 @@
 # Contributing to RebuildLens
 
-Start with the source setup in the README. The repository is private during incubation; its visibility, Pages publication and any telemetry are the owner's decisions, so do not change them in a contribution.
+Start with the source setup in the README. Pages publication and any telemetry are the owner's decisions, so do not change them in a contribution.
 
 Prefer fixtures with known ground truth and evidence-linked explanations. Never submit private source, credentials, or unreviewed build/benchmark reports. Preserve unknown and incomplete data; do not make missing evidence pass.
 

@@ -9,6 +9,8 @@ Based on main `4c2c98e`; the PR records the final tested head and fresh CI. All 
 - Inventory properties `sourceCommit`, `sourceTree` and `sourceDirty` identify the source base and whether local changes were present. A dirty build is development evidence; the owner must use a clean reviewed commit for publication. Checksums and this metadata are not signatures or third-party attestations.
 - Repository settings were read, not changed: private, no Pages site, no topics. History rewriting, private security-intake verification, visibility, release publication and Pages remain owner-operated steps. The prior owner decision about author e-mail is preserved; no history was rewritten.
 - Final native archive, browser and CI evidence is linked in the PR and the [candidate plan](plans/V01_RELEASE_CANDIDATE.md). An unrun or failed check is still a blocker.
+- **22 December 2026 owner decisions:** keep the existing repository and its full history, and leave the institutional author e-mail in old commits. This replaces the 3 November decision to rewrite authorship; no history is rewritten. Pinned Gitleaks 8.30.1 over mirror clones with every ref, including pull request refs, found no leaks in 187 commits on 22 December with `main` at `59748f0`. Repeat it after this PR merges, right before the visibility change.
+- **0.1.0 release PR:** the documents and site in the tagged commit describe the published release. They are accurate once the repository is public, private vulnerability reporting is enabled and the draft release is published, so do those together, in the order below. The PR does not tag, publish or change visibility.
 
 ## Earlier preparation record
 
@@ -98,8 +100,7 @@ Each step needs Andi's explicit go-ahead. Stop at the first failure.
 1. **Finish the open launch issues** listed above, or record an explicit scope decision.
 2. **Prerequisites (owner decisions of 3 November 2026):** security route: GitHub
    private vulnerability reporting, enabled and verified in step 7; author e-mail:
-   rewrite authorship to `straumandi@gmail.com` before the visibility change, after every
-   open PR merges and with a force push only Andi starts (new commits already use it);
+   kept as is, no rewrite (22 December 2026);
    site: GitHub Pages, published only after the repository is public (step 9).
 3. **History scan** with `gitleaks git --redact`; rotate anything real.
 4. **Release PR** per [releasing](RELEASING.md#release-procedure-owner): version,

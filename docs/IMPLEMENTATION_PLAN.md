@@ -1,6 +1,6 @@
 # RebuildLens implementation plan
 
-Status: a packaged preview (comparison, recording, capture picker, CI policy, release archives) is implemented on main; no release is published. See [STATUS.md](STATUS.md) for shipped capabilities, validation and limits. This document preserves the broader target design; unimplemented interfaces below remain proposed.
+Status: version 0.1.0 (comparison, recording, capture picker, CI policy, release archives) is implemented on main. See [STATUS.md](STATUS.md) for shipped capabilities, validation and limits. This document preserves the broader target design; unimplemented interfaces below remain proposed.
 
 ## 1. Product contract
 
@@ -308,7 +308,7 @@ Next.js caching models differ by version and configuration. Prove a supported hi
 
 Runtime acceptance requires an explanatory timeline for controlled stale-data and revalidation cases, correlation across only the layers actually observed, bounded instrumentation overhead, and unchanged application results. No runtime support is claimed by the first build release. Review the scope with the owner after the build application is useful.
 
-Keep the repository private during incubation. Milestones do not authorize changing its visibility.
+Milestones do not authorize a release; the owner decides.
 
 ## 13. Primary references
 

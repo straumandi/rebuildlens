@@ -4,6 +4,10 @@ All notable changes to RebuildLens are recorded here. Versions follow [Semantic 
 
 ## Unreleased
 
+## 0.1.0 - 2026-12-22
+
+First public release. Summary: [release notes](docs/release-notes/v0.1.0.md).
+
 - Release candidate preparation: both package/inventory checksums and embedded inventory identity are verified; source commit/tree/dirty metadata is recorded; all installed files receive the build-path audit. Candidate notes are in docs/release-notes/v0.1.0.md.
 
 - Compatibility matrix (`pnpm compat:matrix`): real Next.js, React + Vite and Node service builds verified on Turbo 2.9.18, 2.10.13 and 2.11.10 with npm workspaces and on 2.11.10 with pnpm workspaces. Reports from other Turbo versions carry an "unverified" warning. See docs/TURBO_COMPATIBILITY.md.
