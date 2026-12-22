@@ -1,8 +1,8 @@
 # Compatibility and troubleshooting
 
-This is the supported **preview surface**. No GitHub release is published as of
-26 October 2026. Use a checksum-verified archive from a reviewed CI run, or build
-one with the pinned checkout toolchain.
+This is the supported surface of version 0.1.0. Use a checksum-verified archive from
+the [release](https://github.com/straumandi/rebuildlens/releases/tag/v0.1.0),
+or build one with the pinned checkout toolchain.
 
 | Surface                | Established scope                                                                                                                                  | Boundary                                                                                                                               |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -22,6 +22,7 @@ Read the documentation shipped with the version you actually run.
 | Symptom                                    | Next step                                                                                                                                                            |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Archive checksum fails                     | Stop before extracting or running anything; obtain the complete archive and its matching `SHA256SUMS` from the same reviewed run                                     |
+| macOS says "Not Opened"                    | The archives are not signed or notarized. Verify the checksum, run `xattr -d com.apple.quarantine` on the archive and extract again, or download with `curl`         |
 | Binary will not start on Linux             | Check x64 and glibc 2.39+; other libc variants and architectures are not supported                                                                                   |
 | Browser assets missing                     | Keep `bin/` and `share/` together; re-extract the full archive. In a checkout run `pnpm build:web`. `APP_ASSETS` must point at a trusted share directory or checkout |
 | Local session is unauthorized              | Open the fresh link printed by that process; keep its fragment credential private. Reports never contain a session credential                                        |
