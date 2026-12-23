@@ -6,7 +6,7 @@
 
 `compare --json` prints the versioned report on stdout (`schemaVersion: 1`; `rebuildlens schema` prints its JSON Schema). Readers must reject any other version. Diagnostics go to stderr. `--output report.json` writes the same report, and `--output report.html --html` writes a self-contained, escaped HTML copy; neither replaces an existing file.
 
-Reports contain task identity, cache status, hashes, input paths and fingerprints, dependency edges and timing. They never contain command text, environment values or global input values. Package names, task names and input paths can still be sensitive, so review them before uploading a report from a private repository to somewhere public. Capture bundles additionally keep the **unredacted** native `turbo-summary.json`; do not upload bundles as artifacts unless that is acceptable.
+Reports contain task identity, cache status, hashes, input paths and fingerprints, dependency edges and timing. They name changed environment variables and global files, but never contain command text, environment values or global input values. Package names, task names and input paths can still be sensitive, so review them before uploading a report from a private repository to somewhere public. Capture bundles additionally keep the **unredacted** native `turbo-summary.json`; do not upload bundles as artifacts unless that is acceptable.
 
 ## Exit codes
 

@@ -4,6 +4,8 @@ All notable changes to RebuildLens are recorded here. Versions follow [Semantic 
 
 ## Unreleased
 
+- A cache miss caused by a declared environment variable now names the variable instead of saying that the full cause is unknown. Changed global files, `globalEnv` variables and `engines` are named in the global-metadata warning. Values and their hashes stay out of the report.
+
 ## 0.1.0 - 2026-12-22
 
 First public release. Summary: [release notes](docs/release-notes/v0.1.0.md).

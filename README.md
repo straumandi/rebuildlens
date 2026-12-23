@@ -123,7 +123,7 @@ React, Next.js, and Node projects can participate through their Turbo task cache
 
 The Rust service binds to `127.0.0.1`, uses a random bearer credential bootstrapped through a URL fragment, validates Host/Origin, and serves a bounded evidence-only API. It cannot launch build commands. There is no telemetry or hosted database.
 
-Normalized reports omit command text, environment values, and source contents. Identifiers, paths, hashes, and timing remain; review before sharing. Raw native summaries can contain additional sensitive data and should stay local. Input documents are bounded to 8 MiB; analysis requests to 8 MiB total.
+Normalized reports omit command text, environment values (changed variables are listed by name), and source contents. Identifiers, paths, hashes, and timing remain; review before sharing. Raw native summaries can contain additional sensitive data and should stay local. Input documents are bounded to 8 MiB; analysis requests to 8 MiB total.
 
 ## Architecture
 
