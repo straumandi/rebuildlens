@@ -50,7 +50,8 @@ test('issue forms keep required privacy and reproduction fields', () => {
   assert.match(read('.github/ISSUE_TEMPLATE/config.yml'), /blank_issues_enabled: false/);
 });
 test('documentation preserves release, execution and support boundaries', () => {
-  assert.match(read('README.md'), /releases\/download\/v0\.1\.0/);
+  const { version } = JSON.parse(read('package.json'));
+  assert.ok(read('README.md').includes(`releases/download/v${version}/`));
   // The packaged quick start uses the archive's own examples, not checkout paths.
   assert.match(read('README.md'), /bin\/rebuildlens compare share\/rebuildlens\/examples\/turbo/);
   // SHA256SUMS covers the inventory too; verifying needs both files beside the archive.
