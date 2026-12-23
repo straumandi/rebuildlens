@@ -4,6 +4,8 @@ All notable changes to RebuildLens are recorded here. Versions follow [Semantic 
 
 ## Unreleased
 
+- `compare` names the file it could not open or parse, and confirms on stderr where `--output` saved the report.
+
 ## 0.1.0 - 2026-12-22
 
 First public release. Summary: [release notes](docs/release-notes/v0.1.0.md).
