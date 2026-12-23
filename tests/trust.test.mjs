@@ -192,6 +192,28 @@ test('exports refuse planted paths and inputs are read with a byte bound', async
       },
     );
     assert.equal(missing.status, 2);
+    assert.match(missing.stderr, /missing\.json could not be opened: No such file/);
+    const text = spawnSync(bin, ['compare', victim, 'fixtures/turbo/after.json'], {
+      encoding: 'utf8',
+    });
+    assert.equal(text.status, 2);
+    assert.match(text.stderr, /victim\.txt is not JSON/);
+    const target = path.join(dir, 'saved.json');
+    const saved = spawnSync(
+      bin,
+      [
+        'compare',
+        'fixtures/turbo/before.json',
+        'fixtures/turbo/after.json',
+        '--json',
+        '--output',
+        target,
+      ],
+      { encoding: 'utf8' },
+    );
+    assert.equal(saved.status, 0, saved.stderr);
+    assert.match(saved.stderr, /Report saved to .*saved\.json/);
+    assert.deepEqual(JSON.parse(saved.stdout), JSON.parse(await readFile(target, 'utf8')));
     const open = spawnSync(
       bin,
       [

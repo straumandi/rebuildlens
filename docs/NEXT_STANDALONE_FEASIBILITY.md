@@ -4,7 +4,7 @@ Decision: **coarse build evidence only; unsupported for cache-cause comparison**
 No standalone adapter is implemented. Andi must review these findings before an
 adapter is committed or support claims expand. Runtime diagnostics are separate.
 
-The tested combination is Next.js **16.4.3**, its bundled **Webpack 5.98.0** selected by
+The tested combination is Next.js **16.4.6**, its bundled **Webpack 5.98.0** selected by
 `next build --webpack`, React/React DOM **19.3.1**, Node **22.21.0**, npm (exact
 version in observations.json), macOS arm64. The lockfile pins transitive packages.
 Webpack is selected explicitly to keep the bundler fixed and inspect ordinary

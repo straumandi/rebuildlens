@@ -5,7 +5,7 @@ const read = (file) => readFile(new URL('../' + file, import.meta.url), 'utf8');
 
 test('standalone evidence keeps successful execution separate from cache reuse', async () => {
   const evidence = JSON.parse(await read('docs/evidence/next-standalone/observations.json'));
-  assert.equal(evidence.next, '16.4.3');
+  assert.equal(evidence.next, '16.4.6');
   assert.equal(evidence.node, 'v22.21.0');
   assert.equal(evidence.cases.length, 6);
   const [baseline, unchanged, source, config, absent, restored] = evidence.cases;
@@ -34,7 +34,7 @@ test('fixture and support copy cannot imply a production standalone adapter', as
   const fixture = JSON.parse(await read('fixtures/next-standalone/package.json'));
   assert.equal(fixture.scripts.build, 'next build --webpack');
   assert.equal(fixture.dependencies.turbo, undefined);
-  assert.equal(fixture.dependencies.next, '16.4.3');
+  assert.equal(fixture.dependencies.next, '16.4.6');
   const landing = await read('packages/ui/Landing.tsx');
   assert.match(landing, /Standalone Next.js has coarse build evidence only/);
   assert.match(landing, /no standalone adapter/);

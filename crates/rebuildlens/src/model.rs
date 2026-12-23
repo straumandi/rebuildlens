@@ -282,6 +282,62 @@ fn changed_map(a: &Value, b: &Value, key: &str, kind: DifferenceKind, out: &mut 
         }
     }
 }
+/// Variables Turbo recorded as task or global inputs: name to value hash (`NAME=<sha256>`, or
+/// `NAME=` for an empty value; an unset variable is absent). `None` when either list is missing
+/// or holds an entry in another form, so an unreadable record is never read as "not set".
+fn environment(v: &Value) -> Option<BTreeMap<&str, &str>> {
+    let mut map = BTreeMap::new();
+    for list in ["configured", "inferred"] {
+        for entry in v["environmentVariables"][list].as_array()? {
+            let (name, hash) = entry.as_str()?.split_once('=')?;
+            let native = hash.is_empty()
+                || (hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()));
+            if name.is_empty() || !native {
+                return None;
+            }
+            map.insert(name, hash);
+        }
+    }
+    Some(map)
+}
+/// Names of variables whose recorded value differs, with whether each build recorded one.
+/// The value hashes stay out of the report: a short value can be guessed from its hash.
+fn changed_environment<'a>(a: &'a Value, b: &'a Value) -> Vec<(&'a str, bool, bool)> {
+    let Some((a, b)) = environment(a).zip(environment(b)) else {
+        return Vec::new();
+    };
+    let names: BTreeSet<_> = a.keys().chain(b.keys()).copied().collect();
+    names
+        .into_iter()
+        .filter(|name| a.get(name) != b.get(name))
+        .map(|name| (name, a.contains_key(name), b.contains_key(name)))
+        .collect()
+}
+const ENVIRONMENT_FIELD: &str = "Environment variable ";
+/// Names the global cache inputs that differ. Values are never included.
+fn changed_globals(a: &Value, b: &Value) -> Vec<String> {
+    let mut names = Vec::new();
+    if let (Some(x), Some(y)) = (a["files"].as_object(), b["files"].as_object()) {
+        let paths: BTreeSet<_> = x.keys().chain(y.keys()).collect();
+        names.extend(
+            paths
+                .into_iter()
+                .filter(|path| x.get(*path) != y.get(*path))
+                .map(|path| format!("file {path}")),
+        );
+    }
+    names.extend(
+        changed_environment(a, b)
+            .into_iter()
+            .map(|(name, ..)| format!("environment variable {name}")),
+    );
+    if let (Some(x), Some(y)) = (a.get("engines"), b.get("engines"))
+        && x != y
+    {
+        names.push("package.json engines".into());
+    }
+    names
+}
 // Compare keys only when both summaries supply nonempty string fingerprints.
 fn hash(v: &Value) -> Option<&str> {
     v["hash"].as_str().filter(|key| !key.is_empty())
@@ -378,7 +434,21 @@ pub fn analyze_evidence(before: Evidence, after: Evidence) -> Result<Report> {
         && b["globalCacheInputs"].is_object()
         && a["globalCacheInputs"] != b["globalCacheInputs"];
     if global_changed {
-        warnings.push("Global cache metadata differs. Environment values and command text are deliberately omitted from this report; inspect original summaries locally.".into());
+        const SHOWN: usize = 20;
+        let names = changed_globals(&a["globalCacheInputs"], &b["globalCacheInputs"]);
+        let mut named = names
+            .iter()
+            .take(SHOWN)
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join(", ");
+        if names.len() > SHOWN {
+            named.push_str(&format!(" and {} more", names.len() - SHOWN));
+        }
+        warnings.push(format!(
+            "Global cache metadata differs{}. Environment values and command text are deliberately omitted from this report; inspect original summaries locally.",
+            if named.is_empty() { String::new() } else { format!(": {named}") }
+        ));
     }
     let ids: BTreeSet<_> = am.keys().chain(bm.keys()).cloned().collect();
     // Only two recorded hashes can show a change; a missing hash is unknown, not different.
@@ -421,6 +491,16 @@ pub fn analyze_evidence(before: Evidence, after: Evidence) -> Result<Report> {
                 field: "Task definition".into(),
                 before: Some("Previous definition (values omitted)".into()),
                 after: Some("Changed definition (values omitted)".into()),
+                kind: DifferenceKind::Configuration,
+            });
+        }
+        for (name, was_set, is_set) in changed_environment(a, b) {
+            let shown =
+                |set: bool, value: &str| Some(if set { value.into() } else { "Not set".into() });
+            changes.push(Difference {
+                field: format!("{ENVIRONMENT_FIELD}{name}"),
+                before: shown(was_set, "Previous value (omitted)"),
+                after: shown(is_set, "Changed value (omitted)"),
                 kind: DifferenceKind::Configuration,
             });
         }
@@ -511,6 +591,17 @@ pub fn analyze_evidence(before: Evidence, after: Evidence) -> Result<Report> {
                 "Declared file inputs changed.",
                 "Turbo recorded different input fingerprints. These changes are evidence relevant to its task hash; no file content or precise exclusive cause is inferred.",
                 "Review the changed paths. Keep correctness-critical inputs declared.",
+            )
+        } else if !changes.is_empty()
+            && changes.iter().all(|c| {
+                c.kind == DifferenceKind::Configuration && c.field.starts_with(ENVIRONMENT_FIELD)
+            })
+        {
+            (
+                Rule::ChangedMetadata,
+                "Declared environment variables changed.",
+                "Turbo recorded different values for environment variables that are part of this task's key. Names are listed; values are omitted. No exclusive cause is inferred.",
+                "Check why these variables differ between the two builds. Keep variables that affect the output declared.",
             )
         } else if !changes.is_empty() {
             (
@@ -718,6 +809,126 @@ mod tests {
         a["tasks"][0]["environmentVariables"] = json!({"SECRET":"private-value"});
         let s = serde_json::to_string(&analyze(pair(a.clone(), a)).unwrap()).unwrap();
         assert!(!s.contains("private-value"));
+    }
+    fn with_env(mut v: Value, configured: Value, inferred: Value) -> Value {
+        v["tasks"][0]["environmentVariables"] =
+            json!({"configured": configured, "inferred": inferred});
+        v
+    }
+    #[test]
+    fn a_changed_declared_variable_is_named_without_its_value_or_hash() {
+        let (x, y) = ("a1".repeat(32), "b2".repeat(32));
+        let a = with_env(
+            summary("a", "x", "MISS"),
+            json!([format!("API_URL={x}"), format!("SAME={x}"), "EMPTY="]),
+            json!([]),
+        );
+        let b = with_env(
+            summary("b", "x", "MISS"),
+            json!([format!("API_URL={y}"), format!("SAME={x}")]),
+            json!([format!("NEXT_PUBLIC_ID={y}")]),
+        );
+        let r = analyze(pair(a, b)).unwrap();
+        let task = &r.tasks[0];
+        assert_eq!(task.rule, Rule::ChangedMetadata);
+        assert_eq!(task.title, "Declared environment variables changed.");
+        let rows: Vec<_> = task
+            .changes
+            .iter()
+            .map(|c| {
+                (
+                    c.field.as_str(),
+                    c.before.as_deref().unwrap(),
+                    c.after.as_deref().unwrap(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                (
+                    "Environment variable API_URL",
+                    "Previous value (omitted)",
+                    "Changed value (omitted)"
+                ),
+                (
+                    "Environment variable EMPTY",
+                    "Previous value (omitted)",
+                    "Not set"
+                ),
+                (
+                    "Environment variable NEXT_PUBLIC_ID",
+                    "Not set",
+                    "Changed value (omitted)"
+                ),
+            ]
+        );
+        let text = serde_json::to_string(&r).unwrap();
+        assert!(!text.contains(&x) && !text.contains(&y));
+    }
+    #[test]
+    fn unreadable_environment_evidence_is_not_a_change() {
+        let known = json!([format!("API_URL={}", "a1".repeat(32))]);
+        for other in [
+            Value::Null,
+            json!("API_URL"),
+            json!(["API_URL"]),
+            json!([7]),
+            json!(["API_URL=plain-value"]),
+            json!([format!("={}", "a1".repeat(32))]),
+        ] {
+            let a = with_env(summary("a", "x", "MISS"), known.clone(), json!([]));
+            let b = with_env(summary("b", "x", "MISS"), other, json!([]));
+            let r = analyze(pair(a, b)).unwrap();
+            assert_eq!(r.tasks[0].rule, Rule::ChangedKey);
+            assert!(r.tasks[0].changes.is_empty());
+            assert!(!serde_json::to_string(&r).unwrap().contains("plain-value"));
+        }
+    }
+    #[test]
+    fn a_changed_file_outranks_a_changed_variable_and_a_hit_stays_reused() {
+        let env = |c: &str| json!([format!("API_URL={}", c.repeat(64))]);
+        let a = with_env(summary("a", "x", "MISS"), env("a"), json!([]));
+        for (input, status, rule) in [
+            ("y", "MISS", Rule::ChangedInput),
+            ("x", "HIT", Rule::Reused),
+        ] {
+            let b = with_env(summary("b", input, status), env("b"), json!([]));
+            let r = analyze(pair(a.clone(), b)).unwrap();
+            assert_eq!(r.tasks[0].rule, rule);
+            assert!(
+                r.tasks[0]
+                    .changes
+                    .iter()
+                    .any(|c| c.field == "Environment variable API_URL")
+            );
+        }
+    }
+    #[test]
+    fn changed_global_inputs_are_named_but_the_task_cause_stays_unknown() {
+        let global = |file: &str, hash: &str, node: &str| {
+            json!({
+                "files": {"global.txt": file, "same.txt": "s"},
+                "engines": {"node": node},
+                "environmentVariables": {"configured": [format!("CI={}", hash.repeat(64))], "inferred": []},
+            })
+        };
+        let mut a = summary("a", "x", "MISS");
+        let mut b = summary("b", "x", "MISS");
+        a["globalCacheInputs"] = global("1", "a", ">=20");
+        b["globalCacheInputs"] = global("2", "b", ">=24");
+        let r = analyze(pair(a.clone(), b)).unwrap();
+        assert_eq!(r.tasks[0].rule, Rule::ChangedKey);
+        assert!(r.warnings.iter().any(|w| w.starts_with(
+            "Global cache metadata differs: file global.txt, environment variable CI, package.json engines."
+        )));
+        assert!(!serde_json::to_string(&r).unwrap().contains(&"b".repeat(64)));
+        // A long list is shortened and says so.
+        let mut many = a.clone();
+        many["globalCacheInputs"]["files"] =
+            (0..30).map(|i| (format!("f{i:02}"), json!("x"))).collect();
+        let r = analyze(pair(a, many)).unwrap();
+        assert!(r.warnings.iter().any(|w| w.contains(" and 12 more.")));
     }
     #[test]
     fn missing_fingerprints_are_visible() {
@@ -1165,6 +1376,7 @@ mod tests {
             field in proptest::sample::select(vec![
                 "taskId", "task", "package", "hash", "inputs", "cache", "execution",
                 "dependencies", "hashOfExternalDependencies", "resolvedTaskDefinition",
+                "environmentVariables",
             ]),
             value in leaf(),
             top in proptest::sample::select(vec!["id", "turboVersion", "version", "tasks", "globalCacheInputs"]),

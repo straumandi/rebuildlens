@@ -345,6 +345,8 @@ async fn run(cli: Cli) -> Result<u8> {
                         e.context(format!("The builds were compared, but the report could not be saved to {shown}"))
                     }
                 })?;
+                // stdout stays free for the comparison or its JSON.
+                eprintln!("  Report saved to {shown}");
             }
             if let Some(short) = short {
                 println!("{}", serde_json::to_string_pretty(&short)?)
