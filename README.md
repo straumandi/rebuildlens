@@ -63,6 +63,10 @@ rebuildlens compare before.json after.json --open
 rebuildlens compare before.json after.json --json
 rebuildlens compare before.json after.json --output report.html --html
 
+# In a project whose builds ran with --summarize, no file names are needed
+rebuildlens builds       # recorded builds, newest first
+rebuildlens compare      # newest build against the previous one of the same tasks
+
 # Or let RebuildLens run each build unchanged and capture it (macOS/Linux)
 rebuildlens record --output before.capture --trust -- pnpm turbo run build
 # make the change you want to investigate
@@ -98,9 +102,18 @@ The CLI honors `NO_COLOR`, emits plain output when piped, and uses exit code **0
 
 ## Use with AI agents
 
-Coding agents can run RebuildLens themselves. The commands take no interactive input, `--json` prints a versioned report on stdout and diagnostics go to stderr. `rebuildlens schema` prints its JSON Schema.
+**As MCP tools.** `rebuildlens mcp` lets an agent list your recorded Turbo builds and explain why tasks ran again. It only reads files inside the project; it cannot start a build. Register it from the repository root:
 
-[`skills/rebuildlens/SKILL.md`](https://github.com/straumandi/rebuildlens/blob/main/skills/rebuildlens/SKILL.md) tells an agent which command to run, how to read the result and what it must not conclude. Copy the folder into your agent's skills directory (for Claude Code, `.claude/skills/`), or use the third-party [`skills`](https://github.com/vercel-labs/skills) installer, which also supports Codex, Cursor and others:
+```sh
+claude mcp add rebuildlens -- rebuildlens mcp      # Claude Code
+codex mcp add rebuildlens -- rebuildlens mcp       # Codex
+```
+
+Other clients and the exact limits are in [the MCP guide](docs/MCP.md).
+
+**As commands.** The commands take no interactive input. `compare --brief` prints a short JSON answer, `--json` the full versioned report, and diagnostics go to stderr. `rebuildlens schema` prints the JSON Schemas.
+
+**As a skill.** [`skills/rebuildlens/SKILL.md`](https://github.com/straumandi/rebuildlens/blob/main/skills/rebuildlens/SKILL.md) tells an agent which command to run, how to read the result and what it must not conclude. Copy the folder into your agent's skills directory (for Claude Code, `.claude/skills/`), or use the third-party [`skills`](https://github.com/vercel-labs/skills) installer, which also supports Codex, Cursor and others:
 
 ```sh
 npx skills add straumandi/rebuildlens

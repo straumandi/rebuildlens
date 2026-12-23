@@ -17,6 +17,8 @@ rebuildlens --version
 
 If it is missing, tell the user and point to the install steps: https://github.com/straumandi/rebuildlens#get-started. Verify the published checksum before you run a download. There is no npm package or crate; do not install one with a similar name.
 
+If your client offers the `compare_builds` tool of the RebuildLens MCP server, call that instead of the commands below and continue with step 4.
+
 ## 2. Get two summaries
 
 Turbo writes a summary to `.turbo/runs/<id>.json` for each run with `--summarize`. Look for existing ones first. If you need new ones, this runs the project's build scripts:
@@ -37,6 +39,14 @@ pnpm turbo run build --summarize   # second build: copy the new file to after.js
 ```sh
 rebuildlens compare before.json after.json --json > report.json
 ```
+
+Versions after 0.1.0 have a shorter way. In the repository root, this finds the newest build and the previous one of the same tasks, and prints only the tasks that ran again:
+
+```sh
+rebuildlens compare --brief
+```
+
+`rebuildlens builds --json` lists the recorded builds, and `--brief --task web#build` shows one task in detail. In 0.1.0 these are unknown options, so name both files and use `--json`.
 
 Put the earlier build first. Exit code 0 means the comparison worked, also when tasks missed the cache. 2 means the input was unusable; the reason is on stderr. 1 occurs only with `--fail-on regression` or `--fail-on miss`.
 

@@ -219,7 +219,7 @@ fn check_bounds(r: &Report) -> Result<()> {
     Ok(())
 }
 /// Elapsed time from summary timestamps; overflowing or reversed spans become unavailable.
-fn elapsed(v: &Value) -> Option<f64> {
+pub fn elapsed(v: &Value) -> Option<f64> {
     v["execution"]["endTime"]
         .as_f64()
         .zip(v["execution"]["startTime"].as_f64())
@@ -240,7 +240,7 @@ fn task_map(v: &Value) -> Result<BTreeMap<String, &Value>> {
     }
     Ok(map)
 }
-fn status(v: Option<&Value>) -> CacheStatus {
+pub fn status(v: Option<&Value>) -> CacheStatus {
     let Some(v) = v else {
         return CacheStatus::Unavailable;
     };
