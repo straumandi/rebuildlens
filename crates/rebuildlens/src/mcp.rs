@@ -19,18 +19,27 @@ use std::path::{Path, PathBuf};
 struct ListBuilds {
     /// How many builds to return, newest first. Default 10.
     #[schemars(range(min = 1, max = 50))]
+    #[serde(default)]
+    #[schemars(with = "usize")]
     limit: Option<usize>,
 }
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(transform = brief::standard_formats)]
 struct CompareBuilds {
     /// Earlier build: a Turbo summary file or a capture bundle, relative to the project.
     /// Leave out `before` and `after` together to compare the newest build with the previous
     /// build of the same tasks.
+    #[serde(default)]
+    #[schemars(with = "String")]
     before: Option<String>,
     /// Later build, the one with the unexpected cache misses.
+    #[serde(default)]
+    #[schemars(with = "String")]
     after: Option<String>,
     /// Show one task in detail, for example `web#build`, even if it was reused.
+    #[serde(default)]
+    #[schemars(with = "String")]
     task: Option<String>,
 }
 

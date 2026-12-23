@@ -34,8 +34,39 @@ pub fn standard_formats(schema: &mut schemars::Schema) {
     for property in properties.into_iter().flat_map(|p| p.values_mut()) {
         if let Some(property) = property.as_object_mut() {
             property.remove("format");
+            // An optional argument is left out; `null` is not a value of its type.
+            if property.get("default").is_some_and(Value::is_null) {
+                property.remove("default");
+            }
+            split_nullable(property);
         }
     }
+}
+
+/// Rewrites `"type": ["string", "null"]` as two branches with one type each: some clients
+/// cannot read a list of types.
+fn split_nullable(schema: &mut serde_json::Map<String, Value>) {
+    let Some(types) = schema.get("type").and_then(Value::as_array) else {
+        return;
+    };
+    let [kind, null] = types.as_slice() else {
+        return;
+    };
+    if null != "null" {
+        return;
+    }
+    let mut value = serde_json::Map::from_iter([("type".to_owned(), kind.clone())]);
+    schema.remove("type");
+    // Limits such as `minimum` belong to the branch that has the type.
+    for key in schema.keys().cloned().collect::<Vec<_>>() {
+        if !matches!(key.as_str(), "description" | "title" | "default") {
+            value.extend(schema.remove(&key).map(|limit| (key, limit)));
+        }
+    }
+    schema.insert(
+        "anyOf".to_owned(),
+        serde_json::json!([value, { "type": "null" }]),
+    );
 }
 
 /// Display-safe text with a length limit; a shortened value ends in `…`.
@@ -205,6 +236,7 @@ pub enum ChangeType {
 }
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(transform = standard_formats)]
 pub struct Change {
     /// Input file, or the name of the metadata that differs.
     pub field: String,

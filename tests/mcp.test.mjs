@@ -1,6 +1,6 @@
 // The MCP server as a client sees it: newline-delimited JSON-RPC over the real binary's stdin
 // and stdout, on the current protocol revision and on the previous one that uses `initialize`.
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
@@ -16,8 +16,13 @@ const schemaErrors = (schema, value) => {
   return ajv.validate(schema, value) ? null : ajv.errorsText();
 };
 
+// A failed test must not leave its server running: the suite would hang instead of failing.
+const running = new Set();
+afterEach(() => running.forEach((child) => child.kill('SIGKILL')));
 function connect(args, { current = false } = {}) {
   const child = spawn(bin, ['mcp', ...args], { stdio: ['pipe', 'pipe', 'pipe'] });
+  running.add(child);
+  child.once('exit', () => running.delete(child));
   const waiting = new Map();
   const stray = [];
   let buffer = '';
@@ -106,6 +111,8 @@ test('an agent can list builds and explain the newest one on both protocol revis
         assert.match(info.instructions, /compare_builds/);
       }
       const { tools } = (await client.request('tools/list')).result;
+      // Some clients cannot read a list of types, such as ["string", "null"].
+      assert.doesNotMatch(JSON.stringify(tools), /"type":\[|"default":null/);
       assert.deepEqual(tools.map((t) => t.name).sort(), ['compare_builds', 'list_builds']);
       for (const tool of tools) {
         assert.equal(tool.annotations.readOnlyHint, true, tool.name);
