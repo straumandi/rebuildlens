@@ -96,6 +96,18 @@ A capture bundle is a new directory holding the unchanged Turbo summary and a `m
 
 The CLI honors `NO_COLOR`, emits plain output when piped, and uses exit code **0** for a completed comparison and **2** for invalid/incompatible evidence or operational errors. A normal cache miss is not a CI failure; `--fail-on regression` or `--fail-on miss` opts into exit **1**. See [CI usage](docs/CI.md) for the versioned JSON, exit codes and a GitHub Actions example.
 
+## Use with AI agents
+
+Coding agents can run RebuildLens themselves. The commands take no interactive input, `--json` prints a versioned report on stdout and diagnostics go to stderr. `rebuildlens schema` prints its JSON Schema.
+
+[`skills/rebuildlens/SKILL.md`](https://github.com/straumandi/rebuildlens/blob/main/skills/rebuildlens/SKILL.md) tells an agent which command to run, how to read the result and what it must not conclude. Copy the folder into your agent's skills directory (for Claude Code, `.claude/skills/`), or use the third-party [`skills`](https://github.com/vercel-labs/skills) installer, which also supports Codex, Cursor and others:
+
+```sh
+npx skills add straumandi/rebuildlens
+```
+
+The skill does not install the program itself. Comparing never runs anything. `record` runs your build, so it needs `--trust`; let the agent use it only when you asked for that build.
+
 ## Inspector
 
 ![RebuildLens split-frame identity in light and dark mode, including small-size previews](assets/brand-preview.webp)
@@ -117,7 +129,7 @@ Search tasks with Ctrl/Cmd+K, filter executions, changed inputs, unknown causes 
 
 The first adapter accepts **Turbo 2.x, summary schema 1**, with actual cache status and execution metadata. Real Next.js, React + Vite and Node service builds are verified on **Turbo 2.9.18, 2.10.13 and 2.11.10** with npm workspaces and on **2.11.10** with pnpm workspaces ([compatibility matrix](docs/TURBO_COMPATIBILITY.md)); reports from other 2.x versions say they are unverified. Dry-run plans and mismatched Turbo versions are rejected. Missing input maps remain visible.
 
-React, Next.js, and Node projects can participate through their Turbo task cache. This does **not** observe inner Next.js compiler caches, route/data caches, package downloads, CI cache restoration, or remote cache storage. The [standalone Next.js feasibility gate](docs/NEXT_STANDALONE_FEASIBILITY.md) records six real Next.js 16.4.3 Webpack builds without Turbo. The result is coarse build evidence only; compiler cache hit/miss causes remain unknown and no standalone adapter is shipped pending Andi’s review. Nx, Gradle/Kotlin, runtime diagnostics, and automatic recording remain future work. Release archives are built and smoke-tested, but none has been published. Existing Turbo summary viewers overlap with part of this workflow; the focus here is a short comparison and evidence-linked explanations.
+React, Next.js, and Node projects can participate through their Turbo task cache. This does **not** observe inner Next.js compiler caches, route/data caches, package downloads, CI cache restoration, or remote cache storage. The [standalone Next.js feasibility gate](docs/NEXT_STANDALONE_FEASIBILITY.md) records six real Next.js 16.4.3 Webpack builds without Turbo. The result is coarse build evidence only; compiler cache hit/miss causes remain unknown and no standalone adapter is shipped pending Andi’s review. Nx, Gradle/Kotlin and runtime diagnostics remain future work. Existing Turbo summary viewers overlap with part of this workflow; the focus here is a short comparison and evidence-linked explanations.
 
 ## Local by design
 
