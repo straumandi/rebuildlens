@@ -14,7 +14,9 @@ On small screens, task navigation precedes detail, the task list scrolls in a bo
 
 ## Project site
 
-The product page in `packages/ui/Landing.tsx` explains one idea: compare two builds and follow the evidence. Its trace card uses values from the recorded fixture, not invented benchmark results. The embedded inspector is the working application. Source-checkout requirements and the private incubation status stay explicit. Repeated generic product copy and unused other-product branches were removed from shared UI.
+The exhibit is a ledger of six recorded tasks: a changed file enters at the top and runs down through the tasks that depend on it. Every status and reason comes from the bundled fixture, never from invented numbers. The page (`apps/site/src/Landing.tsx`) opens with one exhibit, then the working inspector, installation from the release archive, the setup for coding agents and the limits of the tool. Navigation, command blocks, questions and footer come from `apps/site/src/kit.tsx` and `kit.css`, which are identical in the three Lens repositories; change them in all three. Tokens and the exhibit belong to this repository (`site.css`).
+
+Write for someone who has never seen the tool: say what it does and what the reader gets, in plain words. No slogans above headings, no decorative cards or fake windows, no counts or claims without a source. The install command names the version in `package.json`, so publish the site only after that release is public. `apps/site/public/og.png` is a 1200×630 capture of the page for link previews; renew it when the opening changes.
 
 ## Interaction and accessibility
 

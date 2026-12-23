@@ -134,7 +134,7 @@ Search tasks with Ctrl/Cmd+K, filter executions, changed inputs, unknown causes 
 <details>
 <summary>See the matching project site</summary>
 
-![RebuildLens project site with the new split-frame identity and recorded evidence preview](assets/site-preview.webp)
+![RebuildLens project site: two recorded builds and the reason each task ran again](assets/site-preview.webp)
 
 </details>
 

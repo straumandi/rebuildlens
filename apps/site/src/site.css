@@ -1,0 +1,114 @@
+/* RebuildLens project site. The run ledger carries the page; everything around it stays quiet.
+   Layout and controls below the ledger are the same in all three Lens repositories. */
+.site {
+  --s-page: var(--surface);
+  --s-tint: var(--bg);
+  --s-code: var(--panel);
+  --s-ink: var(--ink);
+  --s-muted: var(--muted);
+  --s-line: var(--line);
+  --s-accent: var(--accent);
+}
+
+/* The ledger: a change enters at the top and runs down through the tasks that depend on it. */
+.ledger {
+  --columns: minmax(0, 1.5fr) 110px 120px minmax(0, 1.6fr);
+  border-top: 2px solid var(--s-ink);
+}
+.ledger-head,
+.ledger li {
+  display: grid;
+  grid-template-columns: var(--columns);
+  align-items: center;
+  gap: 24px;
+}
+.ledger-head {
+  min-height: 44px;
+  border-bottom: 1px solid var(--s-line);
+  color: var(--s-muted);
+  font-size: var(--text-meta);
+}
+.ledger li {
+  min-height: 56px;
+  border-bottom: 1px solid var(--s-line);
+}
+.ledger-task {
+  position: relative;
+  padding-left: calc(var(--depth) * 32px);
+  font-size: var(--text-base);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ledger li:not([style*='--depth: 0']) .ledger-task::before {
+  content: '';
+  position: absolute;
+  left: calc((var(--depth) - 1) * 32px + 9px);
+  bottom: 50%;
+  width: 14px;
+  height: calc(var(--up) * 56px - 10px);
+  border: solid var(--s-line);
+  border-width: 0 0 2px 2px;
+  border-bottom-left-radius: 7px;
+}
+.ledger li.is-changed .ledger-task::before {
+  border-color: var(--s-accent);
+}
+.ledger li:not(.is-changed) :is(.ledger-task, .ledger-reason) {
+  color: var(--s-muted);
+  font-weight: 400;
+}
+.ledger-outcome {
+  justify-self: start;
+  padding: 4px 11px;
+  border: 1px solid transparent;
+  border-radius: 99px;
+  font-size: var(--text-meta);
+  font-weight: 600;
+}
+.ledger-outcome.is-run {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.ledger-outcome.is-cached {
+  border-color: var(--s-line);
+  color: var(--good);
+}
+.ledger-reason {
+  font-size: var(--text-base);
+  line-height: 1.5;
+}
+.ledger-reason code {
+  overflow-wrap: anywhere;
+}
+.ledger figcaption {
+  margin-top: 16px;
+  color: var(--s-muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+@media (max-width: 900px) {
+  .ledger {
+    --columns: auto auto 1fr;
+  }
+  .ledger-head {
+    display: none;
+  }
+  .ledger li {
+    gap: 8px 10px;
+    padding-block: 14px;
+    padding-left: calc(var(--depth) * 18px);
+  }
+  .ledger-task,
+  .ledger-reason {
+    grid-column: 1 / -1;
+  }
+  .ledger-task {
+    padding-left: 0;
+  }
+  .ledger li:not([style*='--depth: 0']) .ledger-task::before {
+    left: -13px;
+    bottom: calc(50% - 1px);
+    width: 9px;
+    height: 24px;
+  }
+}

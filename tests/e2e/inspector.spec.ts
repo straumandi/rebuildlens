@@ -121,7 +121,7 @@ test('site explorer, accessibility and mobile', async ({ page }) => {
   await page.getByRole('button', { name: 'Switch to dark theme' }).first().click();
   await expect(page.getByRole('button', { name: 'Switch to light theme' })).toHaveCount(2);
   await audit(page);
-  await page.getByRole('link', { name: 'Explore the comparison' }).click();
+  await page.getByRole('link', { name: 'Try it in the browser' }).click();
   await expect(page.getByRole('heading', { name: 'Declared file inputs changed.' })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -133,7 +133,7 @@ test('project site uses only bundled recorded data and states the release bounda
   const requests: string[] = [];
   page.on('request', (request) => requests.push(request.url()));
   await page.goto('http://127.0.0.1:5174/rebuildlens/');
-  await page.getByRole('link', { name: 'Explore the comparison' }).click();
+  await page.getByRole('link', { name: 'Try it in the browser' }).click();
   await expect(page.getByRole('heading', { name: 'Declared file inputs changed.' })).toBeVisible();
   // No visitor upload, hosted execution or local session: one origin and no API calls.
   expect(requests.filter((url) => new URL(url).origin !== 'http://127.0.0.1:5174')).toEqual([]);
@@ -142,9 +142,28 @@ test('project site uses only bundled recorded data and states the release bounda
     'href',
     /\/releases\/latest$/,
   );
-  await expect(page.getByRole('region', { name: 'Setup commands' })).toContainText(
-    'pnpm install --frozen-lockfile',
+});
+test('install commands and agent setup work with the keyboard', async ({ page }) => {
+  await page.goto('http://127.0.0.1:5174/rebuildlens/');
+  const install = page.getByRole('region', { name: 'Install commands' });
+  await page.getByRole('tab', { name: 'macOS' }).click();
+  await expect(install).toContainText('/rebuildlens/releases/download/v');
+  await expect(install).toContainText('aarch64-apple-darwin');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'Linux' })).toBeFocused();
+  await expect(install).toContainText('x86_64-unknown-linux-gnu');
+  await page.keyboard.press('End');
+  await expect(page.getByRole('tab', { name: 'From source' })).toHaveAttribute(
+    'aria-selected',
+    'true',
   );
+  await expect(install).toContainText('pnpm install --frozen-lockfile');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'macOS' })).toBeFocused();
+  const agents = page.getByRole('region', { name: 'Agent setup' });
+  await expect(agents).toContainText('claude mcp add rebuildlens -- rebuildlens mcp');
+  await page.getByRole('tab', { name: 'Codex' }).click();
+  await expect(agents).toContainText('codex mcp add rebuildlens -- rebuildlens mcp');
 });
 async function smallestVisibleFontSize(page: import('@playwright/test').Page) {
   return page.evaluate(() => {
@@ -282,7 +301,7 @@ test('redesign keeps navigation and evidence readable across screen sizes', asyn
           await tab.scrollIntoViewIfNeeded();
           const fits = await tab.evaluate((el) => {
             const box = el.getBoundingClientRect();
-            const detail = el.closest('.task-detail')!.getBoundingClientRect();
+            const detail = el.closest('.task-detail, .s-code')!.getBoundingClientRect();
             return (
               box.left >= detail.left &&
               box.right <= detail.right &&
