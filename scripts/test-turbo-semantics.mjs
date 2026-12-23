@@ -54,6 +54,11 @@ function execute(command, args, cwd = temp, extraEnv = {}) {
   if (result.error) throw result.error;
   return result;
 }
+// Turbo records declared and framework-inferred variables as NAME=<sha256 of the value>.
+const declaredEnvironment = ({ environmentVariables: v }) => ({
+  configured: v.configured,
+  inferred: v.inferred,
+});
 function sanitized(summary) {
   return {
     id: summary.id,
@@ -63,7 +68,10 @@ function sanitized(summary) {
       startTime: summary.execution.startTime,
       endTime: summary.execution.endTime,
     },
-    globalCacheInputs: { files: summary.globalCacheInputs.files },
+    globalCacheInputs: {
+      files: summary.globalCacheInputs.files,
+      environmentVariables: declaredEnvironment(summary.globalCacheInputs),
+    },
     tasks: summary.tasks.map((t) => ({
       taskId: t.taskId,
       task: t.task,
@@ -78,6 +86,7 @@ function sanitized(summary) {
         exitCode: t.execution.exitCode,
       },
       dependencies: t.dependencies,
+      environmentVariables: declaredEnvironment(t),
       resolvedTaskDefinition: {
         inputs: t.resolvedTaskDefinition.inputs,
         outputs: t.resolvedTaskDefinition.outputs,
@@ -264,7 +273,11 @@ try {
     runtimePinReport.tasks.find((t) => t.id === '@fixture/app#build').rule,
     'changed-key',
   );
-  assert.ok(runtimePinReport.warnings.some((w) => w.startsWith('Global cache metadata differs')));
+  assert.ok(
+    runtimePinReport.warnings.some((w) =>
+      w.startsWith('Global cache metadata differs: file .node-version.'),
+    ),
+  );
   const rootPackage = JSON.parse(await readFile(path.join(temp, 'package.json'), 'utf8'));
   rootPackage.engines = { node: '>=24' };
   await put('package.json', rootPackage);
@@ -292,6 +305,42 @@ try {
     assert.equal((await finding(undeclared, runtime)).rule, 'reused');
     runtime.runtimes = { replayedFrom: replayed, invokedWith: version };
   }
+  // Declared variables: the summary names them and hashes their values.
+  config.tasks.build.env = ['API_URL'];
+  config.globalEnv = ['FIXTURE_GLOBAL'];
+  await put('turbo.json', config);
+  const envBefore = await capture('declared-env-baseline', [], { API_URL: 'https://one.invalid' });
+  const envAfter = await capture('declared-env-change', [], { API_URL: 'https://two.invalid' });
+  assert.equal(buildTask(envAfter).cache.status, 'MISS');
+  assert.deepEqual(buildTask(envAfter).inputs, buildTask(envBefore).inputs);
+  const envReport = await compare(envBefore, envAfter);
+  const envFinding = envReport.tasks.find((t) => t.id === '@fixture/app#build');
+  assert.equal(envFinding.rule, 'changed-metadata');
+  assert.equal(envFinding.title, 'Declared environment variables changed.');
+  assert.deepEqual(
+    envFinding.changes.map((c) => c.field),
+    ['Environment variable API_URL'],
+  );
+  for (const entry of buildTask(envAfter).environmentVariables.configured)
+    assert.ok(!JSON.stringify(envReport).includes(entry.split('=')[1]), 'Value hashes stay out');
+  const envUnset = await capture('declared-env-unset');
+  assert.equal((await finding(envAfter, envUnset)).changes[0].after, 'Not set');
+  // An undeclared variable is invisible to the native key and must not be reported.
+  const envUndeclared = await capture('undeclared-env-change', [], { FIXTURE_UNDECLARED: '1' });
+  assert.equal(buildTask(envUndeclared).cache.status, 'HIT');
+  assert.deepEqual((await finding(envUnset, envUndeclared)).changes, []);
+  const envGlobal = await capture('declared-global-env-change', [], { FIXTURE_GLOBAL: '1' });
+  assert.equal(buildTask(envGlobal).cache.status, 'MISS');
+  const envGlobalReport = await compare(envUndeclared, envGlobal);
+  assert.equal(
+    envGlobalReport.tasks.find((t) => t.id === '@fixture/app#build').rule,
+    'changed-key',
+  );
+  assert.ok(
+    envGlobalReport.warnings.some((w) =>
+      w.startsWith('Global cache metadata differs: environment variable FIXTURE_GLOBAL.'),
+    ),
+  );
   config.tasks.build.cache = false;
   await put('turbo.json', config);
   const disabled = await capture('non-cacheable');
@@ -458,7 +507,7 @@ try {
     );
   }
   console.log(
-    `Verified ${records.length} real Turbo runs: reuse/restoration, force/inner-cache counterexample, source/global/config/lockfile/external-lock/toolchain/non-cacheable/failure cases.`,
+    `Verified ${records.length} real Turbo runs: reuse/restoration, force/inner-cache counterexample, source/global/env/config/lockfile/external-lock/toolchain/non-cacheable/failure cases.`,
   );
 } finally {
   await rm(temp, { recursive: true, force: true });

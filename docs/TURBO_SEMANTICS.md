@@ -7,6 +7,7 @@ comparability parser is separate #8 work; this PR changes only explanation rules
 and their corpus. The committed native recording uses Turbo **2.10.13**, summary **1**.
 The executable corpus verifies the exact producer in `package.json` (currently
 **2.11.11**) against the same semantic oracles without rewriting that recording.
+The declared-variable cases run in the executable corpus only; they postdate the recording.
 Other 2.x versions accepted by the parser are not established by these runs.
 
 ## Stable vocabulary and precedence
@@ -23,7 +24,7 @@ exit convention is invented here.
 | failed           | A non-hit task has an actual nonzero exit; failure is separate from cache cause                                                                                         |
 | unknown          | Unrecognized outcome or missing/invalid completion status (exit code and timestamps)                                                                                    |
 | changed-input    | Complete paired native input maps contain a different fingerprint; no file text or unique cause inferred                                                                |
-| changed-metadata | Known paired external-dependency fingerprints, task definitions or captured upstream edges differ; absent fields are not differences                                    |
+| changed-metadata | Known paired external-dependency fingerprints, task definitions, declared environment variables or captured upstream edges differ; absent fields are not differences    |
 | missing-evidence | A non-hit task lacks a usable task hash or file input map in either build; missing evidence is not a changed/unchanged value ([capture evidence](CAPTURE.md))           |
 | upstream-link    | A persistent captured non-self edge links two known different upstream hashes and this task key changed; correlation is not changed output bytes or a unique root cause |
 | changed-key      | Two known task keys differ without finer supported evidence; cause unknown                                                                                              |
@@ -37,6 +38,16 @@ explains a miss when a hash is absent; the missing hash stays visible as a
 per-task warning. New/deleted edges are
 visible changed-metadata differences; only edges present in both captures support
 an upstream link. Cycles do not trigger recursive cause traversal or invent propagation.
+
+Turbo records each declared (`env`) and framework-inferred variable as `NAME=<sha256>`,
+and leaves an unset variable out. The report names a variable whose recorded value
+differs and shows only "previous", "changed" or "not set". It never includes the
+value hash, because a short value can be guessed from it. If either build's list is
+missing or has another form, no variable is reported and the cause stays unknown.
+Undeclared variables are not in the key, so they cannot be reported.
+Changed global files, `globalEnv` variables and `engines` are named in the report's
+global-metadata warning; the task finding stays changed-key, because other global
+inputs may also differ.
 
 Ordering is deterministic: non-reused tasks first, tasks with recorded changes
 first within that group, then exact task ID lexicographically. Input array order
@@ -68,26 +79,29 @@ Turbo team/token variables, requests local cache only (native --force cannot be
 combined with --cache), and interrupts only its own process group. It never forces,
 deletes outputs or cleans a user's project/cache.
 
-| Controlled native case              | Oracle / expected observation                                                                                         |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Baseline / unchanged                | First MISS, unchanged HIT; engine reused                                                                              |
-| Explicit output removal             | Native HIT restores dist/index.js; output bytes checked                                                               |
-| Forced outer run                    | Same key MISS while the controlled inner compiler logs HIT; engine same-key-miss with unknown cause                   |
-| Source edit                         | Native input hash difference and changed-input                                                                        |
-| Global file edit                    | Native key difference without per-task file change; changed-key, not a fabricated global root cause                   |
-| Task output configuration edit      | Captured known task definition difference; changed-metadata                                                           |
-| Workspace lock package-version edit | For this precise fixture, key stays equal and native HIT/reused; a workspace version is not an external dependency    |
-| External dependency lock edit       | Locked is-number 7.0.0 → 7.0.1 changes the native per-task external-dependency hash and key; MISS, changed-metadata   |
-| Declared runtime pin edit           | .node-version listed in globalDependencies, 24 → 26: native key change; changed-key with a global-metadata warning    |
-| Declared engines edit               | Root package.json engines added: native key change; changed-key, cause not guessed                                    |
-| Undeclared toolchain edit           | A file the build reads outside declared inputs changes; same key, native HIT replays the old toolchain output; reused |
-| Undeclared runtime switch           | Recorded with --alt-node only: build run under another Node; same key, HIT replays the old runtime output; reused     |
-| cache:false / repeat                | Native MISS without forced storage/eviction inference                                                                 |
-| Compiler implementation source edit | Recorded build.mjs input fingerprint changes; not a claim every runtime/toolchain version is tracked                  |
-| Declared output not produced        | Native follow-up HIT remains reused; log-only cached task is not guessed to have produced bytes                       |
-| Failed build                        | Actual task exit7, distinct failed finding                                                                            |
-| No-script task                      | Omitted from native task records; absence is not a hit                                                                |
-| Real SIGINT                         | Turbo may exit0 while retaining an empty task summary; rejected as incomplete evidence, not a completed comparison    |
+| Controlled native case              | Oracle / expected observation                                                                                             |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Baseline / unchanged                | First MISS, unchanged HIT; engine reused                                                                                  |
+| Explicit output removal             | Native HIT restores dist/index.js; output bytes checked                                                                   |
+| Forced outer run                    | Same key MISS while the controlled inner compiler logs HIT; engine same-key-miss with unknown cause                       |
+| Source edit                         | Native input hash difference and changed-input                                                                            |
+| Global file edit                    | Native key difference without per-task file change; changed-key, not a fabricated global root cause                       |
+| Task output configuration edit      | Captured known task definition difference; changed-metadata                                                               |
+| Workspace lock package-version edit | For this precise fixture, key stays equal and native HIT/reused; a workspace version is not an external dependency        |
+| External dependency lock edit       | Locked is-number 7.0.0 → 7.0.1 changes the native per-task external-dependency hash and key; MISS, changed-metadata       |
+| Declared runtime pin edit           | .node-version listed in globalDependencies, 24 → 26: native key change; changed-key with a global-metadata warning        |
+| Declared engines edit               | Root package.json engines added: native key change; changed-key, cause not guessed                                        |
+| Declared variable edit / unset      | `env: ["API_URL"]`, value changed, then unset: MISS, changed-metadata naming API_URL; the value hash is not in the report |
+| Undeclared variable                 | Same key, native HIT; reused with no reported change                                                                      |
+| Global variable edit                | `globalEnv` value set: MISS; changed-key, with the variable named in the global-metadata warning                          |
+| Undeclared toolchain edit           | A file the build reads outside declared inputs changes; same key, native HIT replays the old toolchain output; reused     |
+| Undeclared runtime switch           | Recorded with --alt-node only: build run under another Node; same key, HIT replays the old runtime output; reused         |
+| cache:false / repeat                | Native MISS without forced storage/eviction inference                                                                     |
+| Compiler implementation source edit | Recorded build.mjs input fingerprint changes; not a claim every runtime/toolchain version is tracked                      |
+| Declared output not produced        | Native follow-up HIT remains reused; log-only cached task is not guessed to have produced bytes                           |
+| Failed build                        | Actual task exit7, distinct failed finding                                                                                |
+| No-script task                      | Omitted from native task records; absence is not a hit                                                                    |
+| Real SIGINT                         | Turbo may exit0 while retaining an empty task summary; rejected as incomplete evidence, not a completed comparison        |
 
 The nested-cache counterexample is this fixture's explicitly observed compiler
 cache, **not Next.js**. It proves an outer task MISS does not imply inner cache
