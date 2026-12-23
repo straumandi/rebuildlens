@@ -1,5 +1,15 @@
 # v0.1 release readiness and owner publication sequence (#15)
 
+## Launch record - 0.1.0
+
+RebuildLens 0.1.0 is public. Everything below this section is the dated preparation record, kept for history; statements there about a private repository, a blocked security route or pending steps are superseded.
+
+- **Tag and builds:** `v0.1.0` points to `479ca1d`. The [dry run](https://github.com/straumandi/rebuildlens/actions/runs/51077273443) and the [release run](https://github.com/straumandi/rebuildlens/actions/runs/51078190165) passed the package smoke tests on macOS arm64 and Linux x64. The extracted release archives were identical to the inspected dry-run archives.
+- **Secret scan:** pinned Gitleaks 8.30.1 found no leaks in 189 commits across every ref, including merge commits and pull request refs, after tagging. The release archives and CI logs were clean. In issue and pull request text it flagged only commit hashes in Dependabot changelog links.
+- **Visibility:** public since 22 December 2026. Private vulnerability reporting is enabled and the CI of all external contributors needs approval. No test report from a second account was sent.
+- **Release and site:** published on 23 December 2026: [release](https://github.com/straumandi/rebuildlens/releases/tag/v0.1.0), [site](https://straumandi.github.io/rebuildlens/) ([Pages run](https://github.com/straumandi/rebuildlens/actions/runs/51218477236)).
+- **Public smoke:** signed-out downloads of both archives matched their checksums and the inspected files. `--version` ran on macOS arm64 and in an Ubuntu 24.04 x64 container; `compare` on the bundled Turbo summaries exited 0 on macOS. The live site loaded without failed requests and its links resolved. Phone width and both themes were not rechecked on the live site.
+
 ## Current candidate preparation - 15 November 2026
 
 Based on main `4c2c98e`; the PR records the final tested head and fresh CI. All functional launch issues are closed. Publication preparation (#15) and release tracker #19 remain open. This is the recommended first 0.1 candidate: comparison and inspection require no Node, Rust, Turbo or Docker installation.
