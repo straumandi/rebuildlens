@@ -4,6 +4,8 @@ All notable changes to RebuildLens are recorded here. Versions follow [Semantic 
 
 ## Unreleased
 
+- `rebuildlens mcp` serves read-only tools for coding agents: `list_builds` and `compare_builds`. It reads only inside the project folder and cannot start a build. See docs/MCP.md.
+- `rebuildlens builds` lists the Turbo summaries of a project. `compare` without file names compares the newest build with the previous one of the same tasks, and `compare --brief` prints a short JSON answer. `schema --contract brief|builds` describes both.
 - A cache miss caused by a declared environment variable now names the variable instead of saying that the full cause is unknown. Changed global files, `globalEnv` variables and `engines` are named in the global-metadata warning. Values and their hashes stay out of the report.
 
 ## 0.1.0 - 2026-12-22

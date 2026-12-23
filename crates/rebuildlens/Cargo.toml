@@ -17,6 +17,11 @@ tokio-util = "0.7"
 tower-http = { version = "0.7", features = ["fs", "set-header"] }
 uuid = { version = "1", features = ["v4"] }
 schemars = "1"
+rmcp = { version = "3.16", default-features = false, features = [
+  "macros",
+  "server",
+  "transport-io",
+] }
 
 [target.'cfg(unix)'.dependencies]
 # Signals the recorded build's own process group (killpg semantics) for cancellation.

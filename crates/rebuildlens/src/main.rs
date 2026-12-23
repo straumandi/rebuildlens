@@ -1,8 +1,10 @@
 mod api;
 mod assets;
+mod brief;
 mod bundle;
 mod capture;
 mod catalog;
+mod mcp;
 mod model;
 mod policy;
 mod privacy;
@@ -26,8 +28,19 @@ struct Cli {
 enum Commands {
     /// Compare actual Turbo run summaries or capture bundles (not dry-run JSON)
     Compare {
-        before: PathBuf,
-        after: PathBuf,
+        /// Earlier build. Without BEFORE and AFTER, the newest summary in .turbo/runs is
+        /// compared with the previous one of the same tasks
+        #[arg(requires = "after")]
+        before: Option<PathBuf>,
+        /// Later build
+        after: Option<PathBuf>,
+        /// Print a short JSON answer on stdout: only tasks that were not reused, causes first
+        /// (schema: `rebuildlens schema --contract brief`)
+        #[arg(long, conflicts_with = "json")]
+        brief: bool,
+        /// With --brief, show this one task in detail, for example web#build
+        #[arg(long, requires = "brief")]
+        task: Option<String>,
         /// Print the versioned report as JSON on stdout (schema: `rebuildlens schema`)
         #[arg(long)]
         json: bool,
@@ -49,6 +62,27 @@ enum Commands {
         /// Exit 1 when tasks match this policy. Cache misses never fail by default
         #[arg(long, value_enum, default_value_t = policy::FailOn::None)]
         fail_on: policy::FailOn,
+    },
+    /// List the Turbo run summaries of a project, newest first
+    Builds {
+        /// Folder that contains .turbo/runs (the repository root)
+        #[arg(default_value = ".")]
+        project: PathBuf,
+        /// How many builds to read, at most 50
+        #[arg(long, default_value_t = brief::BUILDS_DEFAULT)]
+        limit: usize,
+        /// Print JSON on stdout (schema: `rebuildlens schema --contract builds`)
+        #[arg(long)]
+        json: bool,
+    },
+    /// Serve read-only tools to a coding agent over MCP (stdin and stdout)
+    #[command(
+        after_help = "Example:\n  claude mcp add rebuildlens -- rebuildlens mcp\n  codex mcp add rebuildlens -- rebuildlens mcp\n\nThe tools list and compare Turbo summaries inside the project folder. They run no build and write no file."
+    )]
+    Mcp {
+        /// Project folder. Files outside it are never read
+        #[arg(long, default_value = ".")]
+        root: PathBuf,
     },
     /// Choose and compare capture bundles from a folder in the local inspector
     #[command(
@@ -104,8 +138,9 @@ enum Commands {
     },
     /// Emit a versioned JSON Schema for frontend and tooling contracts
     Schema {
-        /// `report` is the portable report format; `api` covers local API payloads
-        #[arg(long, default_value = "report", value_parser = ["report", "api"])]
+        /// `report` is the portable report format, `brief` and `builds` are the short answers
+        /// for agents, `api` covers local API payloads
+        #[arg(long, default_value = "report", value_parser = ["report", "brief", "builds", "api"])]
         contract: String,
     },
 }
@@ -125,12 +160,35 @@ async fn main() -> std::process::ExitCode {
 async fn run(cli: Cli) -> Result<u8> {
     match cli.command {
         Commands::Schema { contract } => {
-            let schema = if contract == "api" {
-                schemars::schema_for!(api::ApiContract)
-            } else {
-                schemars::schema_for!(model::Report)
+            let schema = match contract.as_str() {
+                "api" => schemars::schema_for!(api::ApiContract),
+                "brief" => schemars::schema_for!(brief::Brief),
+                "builds" => schemars::schema_for!(brief::Builds),
+                _ => schemars::schema_for!(model::Report),
             };
             println!("{}", serde_json::to_string_pretty(&schema)?);
+            Ok(0)
+        }
+        Commands::Mcp { root } => {
+            mcp::serve(&root).await?;
+            Ok(0)
+        }
+        Commands::Builds {
+            project,
+            limit,
+            json,
+        } => {
+            anyhow::ensure!(
+                project.is_dir(),
+                "{} is not a folder.",
+                safe(&project.display().to_string())
+            );
+            let list = brief::builds(&project, limit)?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&list)?);
+            } else {
+                render_builds(&list);
+            }
             Ok(0)
         }
         Commands::Capture {
@@ -247,6 +305,8 @@ async fn run(cli: Cli) -> Result<u8> {
         Commands::Compare {
             before,
             after,
+            brief: short,
+            task,
             json,
             open,
             output,
@@ -255,7 +315,19 @@ async fn run(cli: Cli) -> Result<u8> {
             port,
             fail_on,
         } => {
-            let report = model::analyze_evidence(evidence(&before)?, evidence(&after)?)?;
+            let project = PathBuf::from(".");
+            let (before, after) = match (before, after) {
+                (Some(before), Some(after)) => (before, after),
+                _ => brief::latest_pair(&project)?,
+            };
+            let report =
+                model::analyze_evidence(brief::evidence(&before)?, brief::evidence(&after)?)?;
+            let short = short
+                .then(|| {
+                    let names = [&before, &after].map(|p| brief::shown(p, &project));
+                    brief::brief(&report, names, task.as_deref())
+                })
+                .transpose()?;
             let violations: Vec<String> = policy::violations(&report, fail_on)
                 .iter()
                 .map(|t| safe(&t.id))
@@ -276,7 +348,9 @@ async fn run(cli: Cli) -> Result<u8> {
                 // stdout stays free for the comparison or its JSON.
                 eprintln!("  Report saved to {shown}");
             }
-            if json {
+            if let Some(short) = short {
+                println!("{}", serde_json::to_string_pretty(&short)?)
+            } else if json {
                 println!("{}", serde_json::to_string_pretty(&report)?)
             } else {
                 render(&report);
@@ -312,19 +386,31 @@ async fn run(cli: Cli) -> Result<u8> {
         }
     }
 }
-/// A capture bundle directory or a raw Turbo summary file.
-fn evidence(path: &std::path::Path) -> Result<model::Evidence> {
-    if path.is_dir() {
-        let (manifest, summary) = bundle::open(path)?;
-        Ok(model::Evidence {
-            summary,
-            recording: manifest.recording,
-        })
-    } else {
-        Ok(model::Evidence {
-            summary: read(path)?,
-            recording: None,
-        })
+fn render_builds(list: &brief::Builds) {
+    println!(
+        "\n  RebuildLens · {} recorded build(s)\n",
+        list.builds.len()
+    );
+    for b in &list.builds {
+        println!(
+            "  {}\n    {} · {} tasks: {} reused, {} executed, {} failed · Turbo {}\n",
+            b.path,
+            b.task_names.join(", "),
+            b.tasks,
+            b.hits,
+            b.misses,
+            b.failed,
+            b.turbo_version
+        );
+    }
+    for s in &list.skipped {
+        println!("  {} was skipped: {}\n", s.path, s.reason);
+    }
+    if list.omitted > 0 {
+        println!("  {} older file(s) not read; see --limit.\n", list.omitted);
+    }
+    if let Some(hint) = &list.hint {
+        println!("  {hint}\n");
     }
 }
 fn render(r: &model::Report) {

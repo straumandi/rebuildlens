@@ -1,0 +1,40 @@
+# MCP server for coding agents
+
+`rebuildlens mcp` serves two read-only tools over the [Model Context Protocol](https://modelcontextprotocol.io) on stdin and stdout. The agent's client starts it; there is no account, network port or background process. It is available in versions after 0.1.0.
+
+## Set up
+
+Install the `rebuildlens` program first. Then register it, from the repository root:
+
+```sh
+claude mcp add rebuildlens -- rebuildlens mcp      # Claude Code
+codex mcp add rebuildlens -- rebuildlens mcp       # Codex
+```
+
+Clients that use a JSON file, such as a shared `.mcp.json` for Claude Code, take the same command:
+
+```json
+{ "mcpServers": { "rebuildlens": { "command": "rebuildlens", "args": ["mcp"] } } }
+```
+
+The project is the folder in which the client starts the server. If that is not the repository root, add `--root /path/to/repository`.
+
+## Tools
+
+| Tool             | Input                                                       | Answer                                                                                                                                                                         |
+| ---------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `list_builds`    | `limit` (default 10, at most 50)                            | The Turbo summaries in `.turbo/runs`, newest first, with task names, cache hits and misses. Files that are not a usable summary are listed with the reason                     |
+| `compare_builds` | `before` and `after` (optional together), `task` (optional) | Each task that was not reused, causes first, with the changed inputs, dependencies or configuration. Without input it compares the newest build with the previous matching one |
+
+`before` and `after` are Turbo summaries or capture bundles inside the project. "Matching" means the same task names and the same Turbo version. Answers are structured and come with a JSON Schema. Long lists are shortened, and every shortened list says how many entries were left out. Pass `task` to see up to 300 changes of one task.
+
+The same answers are available in a terminal: `rebuildlens builds --json` and `rebuildlens compare --brief`.
+
+## What it cannot do
+
+- It runs no build and starts no other program. If there are no summaries yet, the agent has to ask you to run `turbo run <task> --summarize`, or run it with your permission.
+- It writes no file.
+- It reads only inside the project folder. Paths and links that lead outside are refused.
+- It returns no file content, command text or environment value. Task names, file names and run IDs do reach the agent and therefore its model provider.
+
+Protocol revisions: 2026-07-28 and the earlier ones that start with `initialize`. Tests: `tests/mcp.test.mjs`.
