@@ -1,23 +1,23 @@
 Command: npm run build (next build --webpack)
 Exit: 0
-Elapsed ms: 7500
+Elapsed ms: 7790
 
 STDOUT
 
 > rebuildlens-next-standalone-fixture@1.0.0 build
 > next build --webpack
 
-▲ Next.js 16.4.3 (webpack)
-✓ Running next.config.mjs took 7ms
+▲ Next.js 16.4.6 (webpack)
+✓ Running next.config.mjs took 8ms
 ⚠ No build cache found. Please configure build caching for faster rebuilds. Read more: https://nextjs.org/docs/messages/no-cache
 
   Creating an optimized production build ...
-✓ Compiled successfully in 1653ms
+✓ Compiled successfully in 1814ms
   Running TypeScript ...
   Finished TypeScript in 1ms ...
   Collecting page data using 4 workers ...
   Generating static pages using 4 workers (0/3) ...
-✓ Generating static pages using 4 workers (3/3) in 323ms
+✓ Generating static pages using 4 workers (3/3) in 230ms
   Finalizing page optimization ...
   Collecting build traces ...
 
