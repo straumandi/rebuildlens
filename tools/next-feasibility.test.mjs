@@ -35,7 +35,7 @@ test('fixture and support copy cannot imply a production standalone adapter', as
   assert.equal(fixture.scripts.build, 'next build --webpack');
   assert.equal(fixture.dependencies.turbo, undefined);
   assert.equal(fixture.dependencies.next, '16.4.6');
-  const landing = await read('packages/ui/Landing.tsx');
+  const landing = await read('apps/site/src/Landing.tsx');
   assert.match(landing, /Standalone Next.js has coarse build evidence only/);
   assert.match(landing, /no standalone adapter/);
   const report = await read('docs/NEXT_STANDALONE_FEASIBILITY.md');
