@@ -1422,7 +1422,7 @@ kbd {
 .explorer-section {
   background: var(--bg);
   border-block: 1px solid var(--line);
-  padding: 72px max(28px, calc((100vw - 1360px)/2));
+  padding: 72px max(28px, calc((100vw - 1360px) / 2));
 }
 .section-heading {
   display: flex;
