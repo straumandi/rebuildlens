@@ -102,7 +102,7 @@ The CLI honors `NO_COLOR`, emits plain output when piped, and uses exit code **0
 
 ## Use with AI agents
 
-**As MCP tools.** `rebuildlens mcp` lets an agent list your recorded Turbo builds and explain why tasks ran again. It only reads files inside the project; it cannot start a build. Register it from the repository root:
+**As MCP tools** (in versions after 0.1.0). `rebuildlens mcp` lets an agent list your recorded Turbo builds and explain why tasks ran again. It only reads files inside the project; it cannot start a build. Register it from the repository root:
 
 ```sh
 claude mcp add rebuildlens -- rebuildlens mcp      # Claude Code
