@@ -102,6 +102,13 @@ The CLI honors `NO_COLOR`, emits plain output when piped, and uses exit code **0
 
 ## Use with AI agents
 
+**As a Claude Code plugin.** This sets up the MCP tools and the skill below for all your projects. Install the `rebuildlens` program first and make sure that it is on your `PATH`; the plugin does not contain the program. In Claude Code:
+
+```text
+/plugin marketplace add straumandi/rebuildlens
+/plugin install rebuildlens@rebuildlens
+```
+
 **As MCP tools** (since 0.1.1). `rebuildlens mcp` lets an agent list your recorded Turbo builds and explain why tasks ran again. It only reads files inside the project; it cannot start a build. Register it from the repository root:
 
 ```sh
