@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 
 export const IMAGE =
-  'mcr.microsoft.com/playwright@sha256:3f936b2fe433744e8e63bb238a2659b9eb1fdd201d7aa65e4c43f2a84726f97c'; // v1.65.2-noble linux/amd64
+  'mcr.microsoft.com/playwright@sha256:6e4815b5ff11cda4a541946976a4d75be8ad3aa034198628327e1e251067d79e'; // v1.66.1-noble linux/amd64
 const update = process.argv.includes('--update');
 const root = process.cwd();
 const product = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).name.replace(
