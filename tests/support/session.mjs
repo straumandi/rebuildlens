@@ -1,13 +1,10 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
+export const binary = process.env.REBUILDLENS_BINARY || path.resolve('target/debug/rebuildlens');
 export async function session(args = ['demo', '--no-browser']) {
-  const child = spawn(
-    process.env.REBUILDLENS_BINARY || path.resolve('target/debug/rebuildlens'),
-    args,
-    {
-      stdio: ['ignore', 'pipe', 'pipe'],
-    },
-  );
+  const child = spawn(binary, args, {
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
   let output = '';
   const url = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
