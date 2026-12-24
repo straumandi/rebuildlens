@@ -133,6 +133,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
           <Captures
             token={token}
             headingLevel={level(2)}
+            hasResult={!!report}
             onPending={setPending}
             onCompared={(r, label) => {
               setChosen({ report: r, origin: 'compared', label });

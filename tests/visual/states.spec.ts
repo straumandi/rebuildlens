@@ -133,7 +133,7 @@ for (const theme of ['light', 'dark'] as const) {
 test('recorded inspector on a phone (dark)', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, app, 'dark');
-  await expect(page.getByRole('heading', { name: /^An input file changed/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^4 of 6 tasks ran/ })).toBeVisible();
   await shot(page, 'app-mobile-dark');
 });
 

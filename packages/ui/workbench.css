@@ -87,6 +87,10 @@
   font: inherit;
   font-size: var(--text-sm);
 }
+/* The whole field shows the focus ring, not the bare input inside it. */
+.wb-search input:focus-visible {
+  outline: none;
+}
 .wb-search input::placeholder {
   color: var(--muted);
   opacity: 1;

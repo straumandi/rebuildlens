@@ -6,6 +6,7 @@ All notable changes to RebuildLens are recorded here. Versions follow [Semantic 
 
 - New inspector layout. The first line says the whole result in one sentence, the task list gives every task its reason, and the selected task shows the answer, the differences, linked tasks and the next step without tabs. On phones the list and the answer take turns. Reports and command-line output are unchanged.
 - The inspector shows code in the system's code font on macOS instead of the browser's fallback.
+- The capture picker starts with the two newest recorded builds, older one first. Before, it took the first two folder names, so `after` could end up before `before`.
 
 ## 0.1.1 - 2026-12-23
 

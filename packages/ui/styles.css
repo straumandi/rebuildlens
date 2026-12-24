@@ -456,6 +456,9 @@ pre {
   .header-actions {
     margin-left: 0;
   }
+  .header-center {
+    margin-right: 48px;
+  }
   /* The theme switch stays on the brand line, so the actions fit in one row. */
   .header-actions > .icon-button {
     position: absolute;

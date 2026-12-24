@@ -1,7 +1,14 @@
 // The sentences the app shows, checked against the facts they are made from. No browser needed.
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { parseReport, type Report, type Rule, type Task } from '../../packages/contracts';
+import {
+  parseReport,
+  type CaptureEntry,
+  type Report,
+  type Rule,
+  type Task,
+} from '../../packages/contracts';
+import { defaultPair } from '../../packages/ui/capture-pair';
 import { answer, opening, plain, reason, shortNames } from '../../packages/ui/wording';
 
 const demo = parseReport(JSON.parse(readFileSync('packages/contracts/demo.json', 'utf8')));
@@ -104,4 +111,38 @@ test('names lose their scope only when every task shares it', () => {
   expect(shortNames(demo)('@fixture/web#build')).toBe('web#build');
   const mixed = { ...demo, tasks: [build, { ...build, id: '@other/web#build' }] };
   expect(shortNames(mixed)('@fixture/shared#build')).toBe('@fixture/shared#build');
+});
+test('the capture folder offers the two newest recorded builds, older one first', () => {
+  const entry = (id: string, startedAtMs?: number): CaptureEntry => ({
+    id,
+    state: {
+      state: 'ready',
+      capture: { ...demo.after.capture, origin: 'recorded' },
+      recording: startedAtMs
+        ? {
+            commandFingerprint: '0123456789abcdef',
+            stdoutBytes: 0,
+            stderrBytes: 0,
+            status: 'completed',
+            startedAtMs,
+            endedAtMs: startedAtMs + 1,
+            exitCode: 0,
+            signal: null,
+            program: 'pnpm',
+            argumentCount: 1,
+            revision: null,
+            dirty: null,
+            logsTruncated: false,
+          }
+        : null,
+    },
+  });
+  expect(defaultPair([entry('after', 30), entry('before', 20), entry('oldest', 10)])).toEqual([
+    'before',
+    'after',
+  ]);
+  // Without a recorded time there is no order to claim, so the folder order stays.
+  expect(defaultPair([entry('a'), entry('b', 10)])).toEqual(['a', 'b']);
+  expect(defaultPair([entry('only', 10)])).toEqual(['only', '']);
+  expect(defaultPair([])).toEqual(['', '']);
 });

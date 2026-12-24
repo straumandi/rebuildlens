@@ -10,6 +10,7 @@ import {
   type Recording,
   type Report,
 } from '../contracts';
+import { defaultPair } from './capture-pair';
 import { Heading, plural } from './shared';
 import { Tag } from './workbench';
 
@@ -95,11 +96,13 @@ const shellQuote = (value: string) =>
 export function Captures({
   token,
   headingLevel,
+  hasResult,
   onCompared,
   onPending,
 }: {
   token: string;
   headingLevel: number;
+  hasResult: boolean;
   onCompared: (report: Report, label: string) => void;
   onPending: (pending: string) => void;
 }) {
@@ -122,8 +125,9 @@ export function Captures({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (!before && ready[0]) setBefore(ready[0].id);
-    if (!after && ready[1]) setAfter(ready[1].id);
+    const [older, newer] = defaultPair(ready);
+    if (!before && older) setBefore(older);
+    if (!after && newer) setAfter(newer);
   }, [ready, before, after]);
   if (list.isPending)
     return (
@@ -241,7 +245,8 @@ export function Captures({
       )}
       {error && (
         <p role="alert" className="notice error-text">
-          {error} The previous comparison is unchanged.
+          {/[.!?]$/.test(error) ? error : `${error}.`}
+          {hasResult && ' The previous comparison is unchanged.'}
         </p>
       )}
       <details className="capture-details" open={ready.length < 2}>
