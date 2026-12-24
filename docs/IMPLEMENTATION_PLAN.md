@@ -1,6 +1,6 @@
 # RebuildLens implementation plan
 
-Status: version 0.2.1 (comparison, recording, capture picker, CI policy, release archives) is implemented on main. See [STATUS.md](STATUS.md) for shipped capabilities, validation and limits. This document preserves the broader target design; unimplemented interfaces below remain proposed.
+Status: version 0.3.0 (comparison, history over many builds, recording, capture picker, CI policy, release archives) is implemented on main. See [STATUS.md](STATUS.md) for shipped capabilities, validation and limits. This document preserves the broader target design; unimplemented interfaces below remain proposed.
 
 ## 1. Product contract
 

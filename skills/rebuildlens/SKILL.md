@@ -50,7 +50,7 @@ Each task names its entry in `explanations`, which holds the meaning and the nex
 
 `rebuildlens builds --json` lists the recorded builds, and `--brief --task web#build` shows one task in detail. In 0.1.0 these are unknown options, so name both files and use `--json`.
 
-If builds are slow again and again, one comparison is not enough. Versions after 0.2.1 count over up to 50 recorded builds which tasks keep running again, the most expensive first:
+If builds are slow again and again, one comparison is not enough. Since 0.3.0, this counts over up to 50 recorded builds which tasks keep running again, the most expensive first:
 
 ```sh
 rebuildlens history --json

@@ -36,9 +36,9 @@ The binary finds its assets in `../share/rebuildlens` relative to its own resolv
 ### Install, verify and uninstall
 
 ```sh
-shasum -a 256 -c rebuildlens-0.2.1-aarch64-apple-darwin.SHA256SUMS   # Linux: sha256sum -c
-tar -xzf rebuildlens-0.2.1-aarch64-apple-darwin.tar.gz -C ~/.local/opt
-ln -s ~/.local/opt/rebuildlens-0.2.1-aarch64-apple-darwin/bin/rebuildlens ~/.local/bin/rebuildlens
+shasum -a 256 -c rebuildlens-0.3.0-aarch64-apple-darwin.SHA256SUMS   # Linux: sha256sum -c
+tar -xzf rebuildlens-0.3.0-aarch64-apple-darwin.tar.gz -C ~/.local/opt
+ln -s ~/.local/opt/rebuildlens-0.3.0-aarch64-apple-darwin/bin/rebuildlens ~/.local/bin/rebuildlens
 rebuildlens demo
 ```
 
