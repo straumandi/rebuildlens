@@ -229,6 +229,25 @@ test('the server reads nothing outside its project and explains refused calls', 
   }
 });
 
+test('a runs folder that is a link out of the project is refused', async () => {
+  const p = await project();
+  try {
+    const root = path.join(p.base, 'linked');
+    await mkdir(root);
+    await symlink(path.join(p.root, '.turbo'), path.join(root, '.turbo'));
+    const client = connect(['--root', root]);
+    await client.initialize();
+    for (const name of ['list_builds', 'compare_builds', 'task_history']) {
+      const result = await client.call(name);
+      assert.equal(result.isError, true, name);
+      assert.match(result.content[0].text, /\.turbo\/runs is outside the project/);
+    }
+    await client.close();
+  } finally {
+    await p.remove();
+  }
+});
+
 test('the CLI gives the same short answers, and they match their published schemas', async () => {
   const p = await project();
   try {

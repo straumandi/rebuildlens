@@ -93,7 +93,12 @@ impl Server {
     ) -> Result<Json<T>, String> {
         let root = self.root.clone();
         let result = tokio::task::spawn_blocking(move || {
-            work(&root).map_err(|e| {
+            // Every tool may look into this folder, which can be a link itself.
+            let inside = match root.join(brief::RUNS).exists() {
+                true => confine(&root, brief::RUNS).map(drop),
+                false => Ok(()),
+            };
+            inside.and_then(|()| work(&root)).map_err(|e| {
                 crate::safe(&format!("{e:#}").replace(&*root.to_string_lossy(), "<project>"))
             })
         })

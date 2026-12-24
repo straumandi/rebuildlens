@@ -5,6 +5,7 @@ All notable changes to RebuildLens are recorded here. Versions follow [Semantic 
 ## Unreleased
 
 - New: `rebuildlens history` and the MCP tool `task_history` show over up to 50 recorded builds which tasks keep running again: how often each was reused, ran or failed, whether its key was the same, and when it was last reused. See [the MCP guide](docs/MCP.md#tools).
+- Fixed: the MCP server followed `.turbo/runs` if it was a link to a folder outside the project. It now refuses, as it already did for files that a client names. The commands in the terminal still follow such a link.
 
 ## 0.2.1 - 2026-12-24
 
