@@ -448,6 +448,9 @@ pre {
   .app-header {
     padding-inline: 18px;
   }
+  .app-header .brand {
+    min-height: 40px;
+  }
   .app-header .preview,
   .header-actions .button svg {
     display: none;
@@ -460,6 +463,9 @@ pre {
   }
   .header-center {
     margin-right: 48px;
+  }
+  .builds dt {
+    min-width: 3.5rem;
   }
   /* The theme switch stays on the brand line, so the actions fit in one row. */
   .header-actions > .icon-button {
