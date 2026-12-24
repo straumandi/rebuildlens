@@ -1,6 +1,6 @@
 {
   "name": "rebuildlens",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Explains why a Turborepo task ran again instead of using its cache. Adds read-only tools that compare recorded builds, and a skill for reading the result. Needs the rebuildlens program.",
   "author": {
     "name": "Andreas Armanious",

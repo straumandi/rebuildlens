@@ -4,6 +4,10 @@ All notable changes to RebuildLens are recorded here. Versions follow [Semantic 
 
 ## Unreleased
 
+## 0.2.1 - 2026-12-24
+
+Summary: [release notes](docs/release-notes/v0.2.1.md).
+
 - Turbo 2.11.17 is a verified version. Reports from it no longer carry the warning about an unverified version.
 - New: a Claude Code plugin sets up the MCP server and the skill together. The program itself must be installed first. See [the MCP guide](docs/MCP.md#claude-code-plugin).
 - The footer of the inspector is a page area of its own for screen readers.
