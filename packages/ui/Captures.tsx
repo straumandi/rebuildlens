@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, FolderOpen, RefreshCw } from 'lucide-react';
+import { ArrowRight, RefreshCw } from 'lucide-react';
 import { readJson } from '../contracts/response.mjs';
 import {
   apiErrorMessage,
@@ -10,7 +10,9 @@ import {
   type Recording,
   type Report,
 } from '../contracts';
-import { Badge, Heading, plural } from './shared';
+import { defaultPair } from './capture-pair';
+import { Heading, plural } from './shared';
+import { Tag } from './workbench';
 
 const gapNames: Record<string, string> = {
   execution: 'execution',
@@ -94,11 +96,13 @@ const shellQuote = (value: string) =>
 export function Captures({
   token,
   headingLevel,
+  hasResult,
   onCompared,
   onPending,
 }: {
   token: string;
   headingLevel: number;
+  hasResult: boolean;
   onCompared: (report: Report, label: string) => void;
   onPending: (pending: string) => void;
 }) {
@@ -121,8 +125,9 @@ export function Captures({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (!before && ready[0]) setBefore(ready[0].id);
-    if (!after && ready[1]) setAfter(ready[1].id);
+    const [older, newer] = defaultPair(ready);
+    if (!before && older) setBefore(older);
+    if (!after && newer) setAfter(newer);
   }, [ready, before, after]);
   if (list.isPending)
     return (
@@ -185,40 +190,41 @@ export function Captures({
   );
   return (
     <section className="capture-picker" aria-labelledby="capture-picker-heading">
-      <div className="capture-picker-heading">
-        <div>
-          <span className="eyebrow">
-            <FolderOpen size={13} /> CAPTURE FOLDER{' '}
-            {list.data?.folder ? `/ ${list.data.folder}` : ''}
-          </span>
-          <Heading level={headingLevel}>
-            <span id="capture-picker-heading">Choose two captures</span>
-          </Heading>
-        </div>
-        <button className="button subtle" onClick={() => void list.refetch()} disabled={busy}>
-          <RefreshCw size={15} /> Refresh list
-        </button>
-      </div>
       {list.error && (
         <p role="alert" className="notice error-text">
           {list.error.message}
         </p>
       )}
-      {ready.length > 0 && (
-        <div className="capture-selects">
-          {options('Before build', before, setBefore)}
-          <ArrowRight size={18} aria-hidden="true" />
-          {options('After build', after, setAfter)}
-          <button
-            className="button primary"
-            disabled={busy || !!blocker}
-            aria-describedby={blocker ? 'capture-blocker' : undefined}
-            onClick={() => void compare()}
-          >
-            {busy ? 'Comparing…' : 'Compare captures'} <ArrowRight size={15} />
-          </button>
+      <div className="capture-selects">
+        <div className="capture-title">
+          <Heading level={headingLevel}>
+            <span id="capture-picker-heading">Choose two builds</span>
+          </Heading>
+          {list.data?.folder && (
+            <span>
+              from <code>{list.data.folder}</code>
+            </span>
+          )}
         </div>
-      )}
+        {ready.length > 0 && (
+          <>
+            {options('Before', before, setBefore)}
+            <ArrowRight size={18} aria-hidden="true" />
+            {options('After', after, setAfter)}
+            <button
+              className="button primary"
+              disabled={busy || !!blocker}
+              aria-describedby={blocker ? 'capture-blocker' : undefined}
+              onClick={() => void compare()}
+            >
+              {busy ? 'Comparing…' : 'Compare'}
+            </button>
+          </>
+        )}
+        <button className="button subtle" onClick={() => void list.refetch()} disabled={busy}>
+          <RefreshCw size={15} /> Refresh list
+        </button>
+      </div>
       {blocker && (
         <p id="capture-blocker" className="capture-hint">
           {blocker}
@@ -239,7 +245,8 @@ export function Captures({
       )}
       {error && (
         <p role="alert" className="notice error-text">
-          {error} The previous comparison is unchanged.
+          {/[.!?]$/.test(error) ? error : `${error}.`}
+          {hasResult && ' The previous comparison is unchanged.'}
         </p>
       )}
       <details className="capture-details" open={ready.length < 2}>
@@ -254,7 +261,7 @@ export function Captures({
               <li key={entry.id}>
                 <div>
                   <code>{entry.id}</code>
-                  <Badge tone={d.tone}>{d.label}</Badge>
+                  <Tag tone={d.tone}>{d.label}</Tag>
                 </div>
                 <p>{d.detail}</p>
                 {d.next && <p className="capture-next">Next: {d.next}</p>}

@@ -13,7 +13,7 @@ refresh it for each release candidate instead of copying old results. The broade
 - Changed file/dependency/configuration evidence, native dependency links, unmatched/missing evidence, actual cache outcomes, and explicit unknown causes.
 - Authenticated, Host/Origin-checked loopback server. Browser evidence imports are analysis-only and cannot execute commands.
 - [Threat model](engineering/THREAT_MODEL.md) with adversarial API/CLI tests, Fetch Metadata checks, Rust-side contract bounds on imported identifiers and terminal sanitizing.
-- React task inspector, search/filters (executed, changed inputs, unknown cause, unmatched), evidence tabs, dependency navigation, copy, reviewed JSON export, offline reopening of exported reports, per-build provenance, light/dark themes, keyboard and mobile layouts.
+- React inspector with the result in one sentence, a grouped task list with search and filters (changed inputs, unknown cause), one answer per task, dependency navigation, copy, reviewed JSON export, offline reopening of exported reports, per-build provenance, light/dark themes, keyboard and mobile layouts.
 - `open <folder>`: a capture picker that lists bundles with state, provenance and completeness, explains interrupted/empty/partial/unsupported captures, and keeps the previous comparison while a new one is pending.
 - CI semantics: versioned `--json` report, exit 0/1/2 with an explicit `--fail-on regression|miss` policy, and a [GitHub Actions example](CI.md).
 - Matching static project site with the actual recorded explorer; README identity and manual-only Pages workflow.

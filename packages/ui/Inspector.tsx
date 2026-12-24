@@ -1,61 +1,47 @@
 import { CreatorCredit } from './CreatorCredit';
-import { useState, useRef } from 'react';
-import {
-  Search,
-  ArrowRight,
-  ChevronRight,
-  FileCode2,
-  GitBranch,
-  Layers,
-  Clock3,
-  CheckCircle2,
-  Info,
-  FolderOpen,
-  ArrowDownRight,
-  ScanLine,
-  FileUp,
-  X,
-} from 'lucide-react';
+import { useState, useRef, useMemo } from 'react';
+import { ArrowRight, FileUp, X } from 'lucide-react';
 import recordedSample from '../contracts/demo.json';
 import {
   apiErrorMessage,
   parseReport,
   type CacheStatus,
+  type Difference,
   type Report,
   type Run,
   type Task,
 } from '../contracts';
 import { Captures } from './Captures';
+import { AppHeader, Copy, Export, Import, plural, useReport } from './shared';
 import {
-  AppHeader,
-  Badge,
-  Export,
-  Heading,
-  Import,
-  Copy,
-  plural,
-  useReport,
-  useSearch,
-} from './shared';
-const TABS = ['inputs', 'dependencies', 'provenance'] as const;
-type TabId = (typeof TABS)[number];
+  Answer,
+  Next,
+  Opening,
+  Section,
+  Tag,
+  Workbench,
+  type Filter,
+  type Group,
+} from './workbench';
+import { answer, opening, outcomes, plain, reason, shortNames, type Phrase } from './wording';
 // The bundled example is checked like any other boundary input; it renders nothing otherwise.
 const sample = parseReport(recordedSample, 'The bundled example');
 const duration = (n: number | null | undefined) =>
-  n == null ? 'Not captured' : n < 1000 ? `${Math.round(n)} ms` : `${(n / 1000).toFixed(2)} s`;
-const short = (s: string | null | undefined) => (s ? s.slice(0, 16) : 'unavailable');
-const outcomes: Record<CacheStatus, string> = {
-  HIT: 'Reused',
-  MISS: 'Executed',
-  FAILED: 'failed',
-  UNAVAILABLE: 'unavailable',
-  UNKNOWN: 'unknown',
-};
+  n == null ? 'not recorded' : n < 1000 ? `${Math.round(n)} ms` : `${(n / 1000).toFixed(2)} s`;
 function Outcome({ status }: { status: CacheStatus }) {
+  return <Tag tone={outcomes[status].tone}>{outcomes[status].word}</Tag>;
+}
+function Words({ of }: { of: Phrase }) {
   return (
-    <Badge tone={status === 'HIT' ? 'good' : status === 'MISS' ? 'warn' : 'neutral'}>
-      {outcomes[status]}
-    </Badge>
+    <>
+      {of.text}
+      {of.code && (
+        <>
+          {' '}
+          <code>{of.code}</code>
+        </>
+      )}
+    </>
   );
 }
 export function Inspector({ embedded = false }: { embedded?: boolean }) {
@@ -100,7 +86,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
   };
   return (
     <div
-      className={'inspector cache-app ' + (embedded ? 'embedded' : '')}
+      className={'inspector ' + (embedded ? 'embedded' : '')}
       id={embedded ? 'sample-inspector' : 'top'}
     >
       {!embedded && (
@@ -110,11 +96,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
       )}
       <AppHeader
         label={
-          chosen?.origin === 'saved'
-            ? 'Saved report · offline'
-            : live
-              ? 'Local evidence session'
-              : 'Recorded real Turbo fixture'
+          chosen?.origin === 'saved' ? 'Saved report' : live ? 'Local session' : 'Recorded example'
         }
       >
         <Import<Report>
@@ -144,26 +126,26 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
         />
       </AppHeader>
       <Workspace id="workspace">
-        <div className="workspace-title">
-          <div>
-            <div className="eyebrow">
-              BUILD INVESTIGATION <span>/</span> TURBO TASK CACHE
-            </div>
-            <Heading level={level(1)}>What changed between builds?</Heading>
-            <p>Every rebuild has a story. Follow the evidence.</p>
-          </div>
-          {report && <Badge tone="accent">Turborepo {report.after.version}</Badge>}
-        </div>
         <p className="sr-only" role="status" aria-live="polite">
           {announcement}
         </p>
+        {live && (
+          <Captures
+            token={token}
+            headingLevel={level(2)}
+            hasResult={!!report}
+            onPending={setPending}
+            onCompared={(r, label) => {
+              setChosen({ report: r, origin: 'compared', label });
+              setAnnouncement(`Compared ${label}.`);
+            }}
+          />
+        )}
         {chosen?.origin === 'saved' && (
           <div className="notice saved-notice" role="status">
-            <FileUp size={15} />
             <span>
-              <strong>Saved report · offline evidence.</strong> Opened from{' '}
-              <code>{chosen.label}</code>. Findings are shown as recorded; nothing was re-analyzed
-              and no command ran.
+              <strong>Saved report.</strong> Opened from <code>{chosen.label}</code>. You see what
+              was recorded; nothing was analyzed again and no command ran.
             </span>
             <button className="button subtle" onClick={() => setChosen(null)}>
               <X size={14} /> Close report
@@ -177,24 +159,13 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
         )}
         {loading && (
           <p role="status" className="notice">
-            Loading the local comparison…
+            Loading the comparison…
           </p>
         )}
         {error && (
           <p role="alert" className="notice error-text">
             {error}
           </p>
-        )}
-        {live && (
-          <Captures
-            token={token}
-            headingLevel={level(2)}
-            onPending={setPending}
-            onCompared={(r, label) => {
-              setChosen({ report: r, origin: 'compared', label });
-              setAnnouncement(`Compared ${label}.`);
-            }}
-          />
         )}
         {pending && (
           <p role="status" className="notice pending-notice">
@@ -212,58 +183,85 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
         ) : (
           !loading &&
           !error && (
-            <div className="empty">
-              <FolderOpen size={26} />
-              <Heading level={level(2)}>No comparison yet</Heading>
-              <p>
-                Choose a before and an after capture above, import two Turbo summaries, or open a
-                saved report.
-              </p>
-            </div>
+            <Opening level={level(1)} title="Compare two builds">
+              Choose a before and an after build above, compare two Turborepo summaries, or open a
+              saved report.
+            </Opening>
           )
         )}
-        <div className="app-footer">
-          <span>
-            <span className="status-dot" />
-            Local analysis · no telemetry
-          </span>
-          <span>Fingerprints are evidence. They are not file content.</span>
-          {!embedded && <CreatorCredit />}
-        </div>
       </Workspace>
+      <div className="app-footer">
+        <span>Runs on your computer. No telemetry.</span>
+        {!embedded && <CreatorCredit />}
+      </div>
     </div>
   );
 }
 const origins: Record<Run['capture']['origin'], string> = {
-  'imported-summary': 'Imported Turbo summary',
+  'imported-summary': 'Turborepo summary',
   recorded: 'Recorded by RebuildLens',
 };
-/** Provenance for one build: who produced the evidence, how the build ended, and gaps. */
-function RunMeta({ run }: { run: Run }) {
-  const gaps = Object.entries(run.capture.completeness).filter(([, v]) => v !== 'complete').length;
+/** Who produced the evidence for one build, how the build ended, and what is missing. */
+function runFacts(run: Run): string {
+  const gaps = Object.values(run.capture.completeness).filter((v) => v !== 'complete').length;
   const r = run.recording;
+  return [
+    origins[run.capture.origin],
+    r && new Date(r.startedAtMs).toLocaleString(),
+    r && `build ${r.status.replace('-', ' ')}`,
+    gaps
+      ? plural(gaps, 'kind of evidence is incomplete', 'kinds of evidence are incomplete')
+      : 'complete',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+function Builds({ report }: { report: Report }) {
   return (
-    <span className="run-meta">
-      {origins[run.capture.origin]}
-      {r
-        ? ` · ${new Date(r.startedAtMs).toLocaleString()} · build ${r.status.replace('-', ' ')}`
-        : ''}
-      {gaps ? ` · ${plural(gaps, 'evidence gap', 'evidence gaps')}` : ' · complete evidence'}
-    </span>
+    <dl className="builds">
+      {(
+        [
+          ['Before', report.before],
+          ['After', report.after],
+        ] as const
+      ).map(([name, run]) => (
+        <div key={name}>
+          <dt>{name}</dt>
+          <dd>
+            <code title={run.id}>{run.id.length > 18 ? run.id.slice(0, 12) : run.id}</code>{' '}
+            <span>{duration(run.durationMs)}</span>
+            <small>{runFacts(run)}</small>
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
-const FILTERS = [
-  ['all', 'All', () => true],
-  ['executed', 'Executed', (t: Task) => t.afterStatus === 'MISS'],
-  ['changed', 'Changed inputs', (t: Task) => t.changes.length > 0],
-  [
-    'unknown',
-    'Unknown cause',
-    (t: Task) => ['unknown', 'missing-evidence', 'changed-key', 'same-key-miss'].includes(t.rule),
-  ],
-  ['unmatched', 'Unmatched', (t: Task) => t.rule === 'unmatched'],
-] as const;
-type FilterId = (typeof FILTERS)[number][0];
+const FILTERS: Filter<Task>[] = [
+  { id: 'changed', label: 'Input changed', test: (t) => t.changes.length > 0 },
+  {
+    id: 'unknown',
+    label: 'Unknown cause',
+    test: (t) => ['unknown', 'missing-evidence', 'changed-key', 'same-key-miss'].includes(t.rule),
+  },
+];
+const GROUPS: [id: string, title: string, test: (t: Task) => boolean][] = [
+  ['failed', 'Failed', (t) => t.rule === 'failed'],
+  ['unmatched', 'Only in one build', (t) => t.rule === 'unmatched'],
+  ['ran', 'Ran in the second build', (t) => t.afterStatus === 'MISS'],
+  ['cached', 'Came from the cache', (t) => t.afterStatus === 'HIT'],
+  ['other', 'Result not known', () => true],
+];
+/** Each task once, in the first group that fits; the groups appear in reading order. */
+function groupTasks(tasks: readonly Task[]): Group<Task>[] {
+  const groups = GROUPS.map(([id, title]) => ({ id, title, items: [] as Task[] }));
+  for (const t of tasks) groups[GROUPS.findIndex(([, , test]) => test(t))].items.push(t);
+  const order = ['failed', 'ran', 'other', 'unmatched', 'cached'];
+  return groups
+    .filter((g) => g.items.length)
+    .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+}
+const taskId = (t: Task) => t.id;
 function Comparison({
   report,
   stale,
@@ -273,357 +271,270 @@ function Comparison({
   stale: boolean;
   level: (n: number) => number;
 }) {
-  const [selected, setSelected] = useState(report.tasks[0]?.id ?? '');
-  const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<FilterId>('all');
-  const [tab, setTab] = useState<TabId>('inputs');
-  // Embedded in the site, the page owns h1 and the section h2; the inspector starts at h3.
-  const searchRef = useSearch();
-  const matches = FILTERS.find(([id]) => id === filter)?.[2] ?? (() => true);
-  const visible = report.tasks.filter(
-    (t) => matches(t) && t.id.toLowerCase().includes(search.toLowerCase()),
-  );
-  const task = report.tasks.find((t) => t.id === selected) ?? report.tasks[0];
-  const executed = report.tasks.filter((t) => t.afterStatus === 'MISS').length;
-  const reused = report.tasks.filter((t) => t.afterStatus === 'HIT').length;
-  const changed = report.tasks.reduce(
-    (n, t) => n + t.changes.filter((c) => c.kind === 'file').length,
-    0,
-  );
+  const groups = useMemo(() => groupTasks(report.tasks), [report]);
+  const name = useMemo(() => shortNames(report), [report]);
+  const [selected, setSelected] = useState(groups[0]?.items[0]?.id ?? '');
+  const task = report.tasks.find((t) => t.id === selected);
+  const { title, lead, rest } = useMemo(() => opening(report), [report]);
   return (
     <div className="comparison" aria-busy={stale} data-stale={stale || undefined}>
-      <div className="run-pair">
-        <div>
-          <small>
-            <span className="run-step">01</span> BEFORE BUILD
-          </small>
-          <code title={report.before.id}>{report.before.id.slice(0, 18)}</code>
-          <span>{duration(report.before.durationMs)} wall time</span>
-          <RunMeta run={report.before} />
-        </div>
-        <ArrowRight size={20} />
-        <div>
-          <small>
-            <span className="run-step">02</span> AFTER BUILD
-          </small>
-          <code title={report.after.id}>{report.after.id.slice(0, 18)}</code>
-          <span>{duration(report.after.durationMs)} wall time</span>
-          <RunMeta run={report.after} />
-        </div>
-        <div className="run-source">
-          <span className="status-dot" />
-          <span>
-            {report.source}
-            <small>No build commands are executed here.</small>
-          </span>
-        </div>
-      </div>
-      <div className="stat-row">
-        <div>
-          <Layers size={18} />
-          <strong>{report.tasks.length}</strong>
-          <span>compared tasks</span>
-        </div>
-        <div>
-          <ArrowDownRight size={18} />
-          <strong>{executed}</strong>
-          <span>executed after</span>
-        </div>
-        <div>
-          <CheckCircle2 size={18} />
-          <strong>{reused}</strong>
-          <span>reused after</span>
-        </div>
-        <div>
-          <FileCode2 size={18} />
-          <strong>{changed}</strong>
-          <span>file fingerprint changes</span>
-        </div>
-      </div>
-      <div className="investigation">
-        <aside className="task-sidebar" aria-label="Tasks">
-          <div className="sidebar-heading">
-            <Heading level={level(2)}>Tasks</Heading>
-            <span>{visible.length}</span>
-          </div>
-          <label className="search">
-            <Search size={15} />
-            <input
-              ref={searchRef}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Find a task…"
-              aria-label="Search tasks"
-            />
-            <kbd>⌘ K</kbd>
-          </label>
-          <div className="filter-row" role="group" aria-label="Task filter">
-            {FILTERS.map(([value, label, test]) => (
-              <button key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>
-                {label} <span className="filter-count">{report.tasks.filter(test).length}</span>
-              </button>
-            ))}
-          </div>
-          <div className="task-list">
-            {visible.map((t) => (
-              <button
-                className={'task-item ' + (task?.id === t.id ? 'selected' : '')}
-                key={t.id}
-                aria-pressed={task?.id === t.id}
-                onClick={() => setSelected(t.id)}
-              >
-                <span className="task-item-top">
-                  <FolderOpen size={15} />
-                  <code title={t.package}>{t.package}</code>
-                  <ChevronRight size={15} />
-                </span>
-                <span>
-                  <strong>{t.name}</strong>
-                  <Outcome status={t.afterStatus} />
-                </span>
-                <small>
-                  {t.changes.length
-                    ? plural(t.changes.length, 'evidence difference', 'evidence differences')
-                    : t.changedDependencies.length
-                      ? 'Upstream changes connected'
-                      : 'No file differences recorded'}
-                </small>
-              </button>
-            ))}
-            {!visible.length && (
-              <div className="empty">
-                <Search size={24} />
-                <Heading level={level(3)}>No matching tasks</Heading>
-                <p>Try a different search or filter.</p>
-                <button
-                  className="button"
-                  onClick={() => {
-                    setSearch('');
-                    setFilter('all');
-                  }}
-                >
-                  Clear filters
-                </button>
-              </div>
+      <Opening level={level(1)} title={title} aside={<Builds report={report} />}>
+        {lead.text && <Words of={lead} />}
+        {lead.code && '. '}
+        {lead.text && !lead.code && ' '}
+        {rest}
+      </Opening>
+      <Workbench
+        label="Tasks"
+        searchLabel="Search tasks"
+        placeholder="Find a task"
+        groups={groups}
+        filters={FILTERS}
+        idOf={taskId}
+        textOf={taskId}
+        selected={selected}
+        onSelect={setSelected}
+        detailLabel="Selected task"
+        back="All tasks"
+        level={level(2)}
+        empty={<p className="wb-empty">These builds recorded no tasks.</p>}
+        row={(t) => (
+          <>
+            <code title={t.id}>{name(t.id)}</code>
+            {t.afterStatus === 'MISS' || t.afterStatus === 'FAILED' ? (
+              <span className="wb-row-end">{duration(t.durationMs)}</span>
+            ) : (
+              <span />
             )}
-          </div>
-          <div className="sidebar-note">
-            <Info size={15} />
-            <p>A cache miss can be correct. These are execution counts, not wasted time.</p>
-          </div>
-        </aside>
-        {task ? (
-          <section className="task-detail" aria-label="Selected task">
-            <div className="detail-heading">
-              <div>
-                <span className="eyebrow">
-                  <ScanLine size={13} /> TASK INVESTIGATION
-                </span>
-                <Heading level={level(2)}>{task.id}</Heading>
-              </div>
-              <Copy
-                value={`${task.id}\n${task.title}\n${task.explanation}\nNext: ${task.nextStep}`}
-              />
-            </div>
-            <div className="outcome-pair">
-              <div>
-                <small>BEFORE</small>
-                <Outcome status={task.beforeStatus} />
-                <code>{short(task.beforeHash)}</code>
-              </div>
-              <ArrowRight size={18} />
-              <div>
-                <small>AFTER</small>
-                <Outcome status={task.afterStatus} />
-                <code>{short(task.afterHash)}</code>
-              </div>
-              <div className="duration">
-                <Clock3 size={15} />
-                {duration(task.durationMs)}
-                <small>observed task duration</small>
-              </div>
-            </div>
-            <article className={'finding ' + (task.rule === 'reused' ? 'positive' : '')}>
-              <div>
-                <Badge tone={task.rule === 'reused' ? 'good' : 'warn'}>
-                  {task.rule === 'upstream-link'
-                    ? 'Investigation path'
-                    : task.rule === 'missing-evidence'
-                      ? 'Evidence unavailable'
-                      : task.rule === 'reused'
-                        ? 'Observed reuse'
-                        : 'Observed evidence'}
-                </Badge>
-                <span className="rule">{task.rule}</span>
-              </div>
-              <Heading level={level(3)}>{task.title}</Heading>
-              <p>{task.explanation}</p>
-              <details>
-                <summary>What should I inspect next?</summary>
-                <p>{task.nextStep}</p>
-              </details>
-            </article>
-            <div className="evidence-heading">
-              <span className="eyebrow">THE EVIDENCE TRAIL</span>
-              <Badge>Read only</Badge>
-            </div>
-            <div className="tabs" role="tablist" aria-label="Task evidence">
-              {(
-                [
-                  ['inputs', `Differences (${task.changes.length})`],
-                  ['dependencies', `Dependencies (${task.dependencies.length})`],
-                  ['provenance', 'Evidence & limits'],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  id={`tab-${value}`}
-                  role="tab"
-                  key={value}
-                  aria-selected={tab === value}
-                  aria-controls="evidence-panel"
-                  tabIndex={tab === value ? 0 : -1}
-                  onClick={() => setTab(value)}
-                  onKeyDown={(e) => {
-                    const i = TABS.indexOf(tab);
-                    const next =
-                      e.key === 'ArrowRight'
-                        ? TABS[(i + 1) % TABS.length]
-                        : e.key === 'ArrowLeft'
-                          ? TABS[(i - 1 + TABS.length) % TABS.length]
-                          : e.key === 'Home'
-                            ? TABS[0]
-                            : e.key === 'End'
-                              ? TABS[TABS.length - 1]
-                              : null;
-                    if (!next) return;
-                    e.preventDefault();
-                    setTab(next);
-                    document.getElementById('tab-' + next)?.focus();
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div
-              id="evidence-panel"
-              className="evidence-panel"
-              role="tabpanel"
-              aria-labelledby={`tab-${tab}`}
-              tabIndex={0}
-            >
-              {tab === 'inputs' ? (
-                <Differences task={task} headingLevel={level(3)} />
-              ) : tab === 'dependencies' ? (
-                <>
-                  <div className="panel-intro">
-                    <GitBranch size={17} />
-                    <p>
-                      Native dependency edges. A connection is not proof of changed output content.
-                    </p>
-                  </div>
-                  {task.dependencies.length ? (
-                    task.dependencies.map((id) => (
-                      <button
-                        className="dependency-link"
-                        key={id}
-                        disabled={!report.tasks.some((t) => t.id === id)}
-                        onClick={() => {
-                          setSelected(id);
-                          setTab('inputs');
-                        }}
-                      >
-                        <GitBranch size={16} />
-                        <code>{id}</code>
-                        <Badge tone={task.changedDependencies.includes(id) ? 'warn' : 'neutral'}>
-                          {task.changedDependencies.includes(id)
-                            ? 'Hash changed'
-                            : 'No changed hash recorded'}
-                        </Badge>
-                        <ArrowRight size={16} />
-                      </button>
-                    ))
-                  ) : (
-                    <div className="empty small">
-                      <GitBranch size={24} />
-                      <Heading level={level(3)}>No upstream tasks recorded</Heading>
-                      <p>This summary lists no task dependency edges for this task.</p>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <>
-                  <Heading level={level(3)}>Where this finding comes from</Heading>
-                  <p>{task.evidence}</p>
-                  <div className="provenance">
-                    <span>Adapter</span>
-                    <strong>Turbo 2.x · schema 1</strong>
-                    <span>Captured layer</span>
-                    <strong>Task output cache</strong>
-                    <span>Not observed</span>
-                    <strong>File text, inner Next.js cache, remote cache storage</strong>
-                  </div>
-                  {report.warnings.map((w) => (
-                    <p className="limit" key={w}>
-                      <Info size={16} />
-                      {w}
-                    </p>
-                  ))}
-                </>
-              )}
-            </div>
-          </section>
-        ) : (
-          <div className="empty">
-            <Heading level={level(2)}>No tasks in this report</Heading>
-          </div>
+            <small>{reason(t, name)}</small>
+          </>
         )}
-      </div>
+      >
+        {task ? (
+          <TaskDetail
+            key={task.id}
+            task={task}
+            report={report}
+            level={level}
+            onSelect={setSelected}
+          />
+        ) : (
+          <p>There is no task to show.</p>
+        )}
+      </Workbench>
     </div>
   );
 }
-function Differences({ task, headingLevel }: { task: Task; headingLevel: number }) {
+function TaskDetail({
+  task,
+  report,
+  level,
+  onSelect,
+}: {
+  task: Task;
+  report: Report;
+  level: (n: number) => number;
+  onSelect: (id: string) => void;
+}) {
+  const { title, why } = answer(task);
+  const byId = useMemo(() => new Map(report.tasks.map((t) => [t.id, t])), [report]);
+  const dependents = report.tasks.filter((t) => t.dependencies.includes(task.id));
   return (
     <>
-      {task.changes.length ? (
-        <>
-          <div className="panel-intro">
-            <FileCode2 size={17} />
-            <p>Recorded fingerprint and metadata differences. No source contents are captured.</p>
-          </div>
-          <div className="diff-list">
-            {task.changes.map((d, i) => (
-              <article className="diff-item" key={d.kind + d.field + i}>
-                <div>
-                  <FileCode2 size={16} />
-                  <code>{d.field}</code>
-                  <Badge>{d.kind}</Badge>
-                </div>
-                <div className="diff-values">
-                  <span>
-                    <small>BEFORE</small>
-                    <code>{d.before ?? 'Unavailable / not present'}</code>
-                  </span>
-                  <ArrowRight size={16} />
-                  <span>
-                    <small>AFTER</small>
-                    <code>{d.after ?? 'Unavailable / not present'}</code>
-                  </span>
-                </div>
-              </article>
-            ))}
-          </div>
-        </>
-      ) : (
-        <div className="empty small">
-          <CheckCircle2 size={26} />
-          <Heading level={headingLevel}>No supported input differences recorded</Heading>
-          <p>
-            A task hash may depend on evidence not fully exposed by this adapter. Inspect the
-            explanation and dependency links.
-          </p>
-        </div>
+      <Answer
+        level={level(2)}
+        title={<Words of={title} />}
+        subject={
+          <>
+            <code>{task.id}</code>
+            <span className="outcomes">
+              <span className="sr-only">Before: </span>
+              <Outcome status={task.beforeStatus} />
+              <ArrowRight size={14} aria-hidden="true" />
+              <span className="sr-only">After: </span>
+              <Outcome status={task.afterStatus} />
+            </span>
+            {task.afterStatus !== 'HIT' && task.durationMs != null && (
+              <span>{duration(task.durationMs)}</span>
+            )}
+          </>
+        }
+        action={<Copy value={`${task.id}\n${plain(title)}\n${why}\nNext: ${task.nextStep}`} />}
+      >
+        {why}
+      </Answer>
+      <Differences task={task} level={level(3)} />
+      {task.dependencies.length > 0 && (
+        <Section level={level(3)} title="Tasks it depends on">
+          <TaskLinks
+            ids={task.dependencies}
+            byId={byId}
+            onSelect={onSelect}
+            note={(id) =>
+              task.changedDependencies.includes(id) ? 'New cache key' : 'No new cache key recorded'
+            }
+          />
+        </Section>
       )}
+      {dependents.length > 0 && (
+        <Section level={level(3)} title="Tasks that depend on it">
+          <TaskLinks
+            ids={dependents.map((t) => t.id)}
+            byId={byId}
+            onSelect={onSelect}
+            note={(id) =>
+              byId.get(id)?.changedDependencies.includes(task.id)
+                ? 'Sees the new cache key'
+                : 'Sees no new cache key'
+            }
+          />
+        </Section>
+      )}
+      <Next>{task.nextStep}</Next>
+      <details className="wb-more">
+        <summary>Where this comes from, and its limits</summary>
+        <dl className="wb-facts">
+          <dt>Read from</dt>
+          <dd>{task.evidence}</dd>
+          <dt>Turborepo</dt>
+          <dd>{report.after.version}</dd>
+          <dt>Rule</dt>
+          <dd>
+            <code>{task.rule}</code>
+          </dd>
+          <dt>Not visible here</dt>
+          <dd>
+            The text of files, caches inside Next.js, and what a remote cache stores. A dependency
+            between tasks does not prove that the output changed.
+          </dd>
+        </dl>
+        {report.warnings.map((w) => (
+          <p key={w}>{w}</p>
+        ))}
+      </details>
     </>
+  );
+}
+const ROWS = 50;
+/** The first rows of a long list, and a button for the rest. */
+function useRows<T>(all: readonly T[]) {
+  const [open, setOpen] = useState(false);
+  const more = !open && all.length > ROWS + 5;
+  return {
+    rows: more ? all.slice(0, ROWS) : all,
+    button: more && (
+      <button className="wb-button show-all" onClick={() => setOpen(true)}>
+        Show all {all.length}
+      </button>
+    ),
+  };
+}
+function TaskLinks({
+  ids,
+  byId,
+  onSelect,
+  note,
+}: {
+  ids: readonly string[];
+  byId: Map<string, Task>;
+  onSelect: (id: string) => void;
+  note: (id: string) => string;
+}) {
+  const { rows, button } = useRows(ids);
+  return (
+    <>
+      <table className="wb-table task-links">
+        <thead className="sr-only">
+          <tr>
+            <th scope="col">Task</th>
+            <th scope="col">Second build</th>
+            <th scope="col">Cache key</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((id) => {
+            const t = byId.get(id);
+            return (
+              <tr key={id}>
+                <th scope="row">
+                  {t ? (
+                    <button className="wb-link" onClick={() => onSelect(id)}>
+                      <code>{id}</code>
+                    </button>
+                  ) : (
+                    <code>{id}</code>
+                  )}
+                </th>
+                <td>{t ? <Outcome status={t.afterStatus} /> : 'Not in this comparison'}</td>
+                <td>{note(id)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {button}
+    </>
+  );
+}
+const kinds: Record<Difference['kind'], string> = {
+  file: 'Input file',
+  dependencies: 'External packages',
+  configuration: 'Setting',
+};
+/** Long fingerprints are shortened unless their beginnings are the same. */
+function Values({ before, after }: { before?: string | null; after?: string | null }) {
+  const hash = /^[0-9a-f]{16,}$/i;
+  const clip =
+    [before, after].every((v) => !v || hash.test(v)) &&
+    before?.slice(0, 12) !== after?.slice(0, 12);
+  return [before, after].map((v, i) => (
+    <td key={i}>{v ? <code title={v}>{clip ? v.slice(0, 12) : v}</code> : 'not recorded'}</td>
+  ));
+}
+function Differences({ task, level }: { task: Task; level: number }) {
+  const { rows, button } = useRows(task.changes);
+  const keys = !!(task.beforeHash || task.afterHash);
+  if (!keys && !task.changes.length) return null;
+  const sameKey = !!task.beforeHash && task.beforeHash === task.afterHash;
+  return (
+    <Section
+      level={level}
+      title={sameKey && !rows.length ? 'What was recorded' : 'What was different'}
+    >
+      <table className="wb-table differences">
+        <thead>
+          <tr>
+            <th scope="col">Recorded</th>
+            <th scope="col">Before</th>
+            <th scope="col">After</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((d, i) => (
+            <tr key={d.kind + d.field + i}>
+              <th scope="row">
+                <code>{d.field}</code>
+                <small>{kinds[d.kind]}</small>
+              </th>
+              <Values before={d.before} after={d.after} />
+            </tr>
+          ))}
+          {keys && (
+            <tr>
+              <th scope="row">
+                Cache key
+                <small>
+                  {sameKey
+                    ? 'The same in both builds'
+                    : 'Decides whether a stored result can be used'}
+                </small>
+              </th>
+              <Values before={task.beforeHash} after={task.afterHash} />
+            </tr>
+          )}
+        </tbody>
+      </table>
+      {button}
+    </Section>
   );
 }

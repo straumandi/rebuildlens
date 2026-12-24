@@ -56,9 +56,6 @@ export function Heading({
   const Tag = `h${Math.min(Math.max(level, 1), 6)}` as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
   return <Tag className={className}>{children}</Tag>;
 }
-export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: string }) {
-  return <span className={'badge ' + tone}>{children}</span>;
-}
 /**
  * Shows the recorded sample only when no local session exists. A session without an initial
  * comparison yields `null`, never the sample, so recorded and live evidence are not confused.
@@ -302,10 +299,7 @@ export function AppHeader({ label, children }: { label: string; children: ReactN
   return (
     <header className="app-header">
       <Brand />
-      <div className="header-center">
-        <span className="status-dot" />
-        {label}
-      </div>
+      <div className="header-center">{label}</div>
       <div className="header-actions">
         {children}
         <Theme />

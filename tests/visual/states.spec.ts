@@ -114,9 +114,7 @@ async function live(page: Page, theme: Theme, options: Live) {
 for (const theme of ['light', 'dark'] as const) {
   test(`recorded inspector (${theme})`, async ({ page }) => {
     await open(page, app, theme);
-    await expect(
-      page.getByRole('heading', { name: 'Declared file inputs changed.' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^An input file changed/ })).toBeVisible();
     await shot(page, `app-recorded-${theme}`);
   });
   test(`project site (${theme})`, async ({ page }) => {
@@ -126,7 +124,7 @@ for (const theme of ['light', 'dark'] as const) {
   });
   test(`capture folder before a comparison (${theme})`, async ({ page }) => {
     await live(page, theme, { report: 'none', entries: captures });
-    await expect(page.getByRole('heading', { name: 'No comparison yet' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Compare two builds' })).toBeVisible();
     await page.getByText('5 captures in this folder').click();
     await shot(page, `captures-${theme}`);
   });
@@ -135,7 +133,7 @@ for (const theme of ['light', 'dark'] as const) {
 test('recorded inspector on a phone (dark)', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, app, 'dark');
-  await expect(page.getByRole('heading', { name: 'Declared file inputs changed.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^4 of 6 tasks ran/ })).toBeVisible();
   await shot(page, 'app-mobile-dark');
 });
 
@@ -155,15 +153,15 @@ test('comparison refused keeps the previous state (light)', async ({ page }) => 
       error: 'Capture after was modified: its summary has 18 bytes, the manifest recorded 4096',
     },
   });
-  await page.getByRole('button', { name: /Compare captures/ }).click();
+  await page.getByRole('button', { name: 'Compare', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('was modified');
   await shot(page, 'compare-refused-light');
 });
 
 test('comparison from captures (dark)', async ({ page }) => {
   await live(page, 'dark', { report: 'none', entries: captures });
-  await page.getByRole('button', { name: /Compare captures/ }).click();
-  await expect(page.getByRole('heading', { name: 'Declared file inputs changed.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Compare', exact: true }).click();
+  await expect(page.getByRole('heading', { name: /^An input file changed/ })).toBeVisible();
   await shot(page, 'compared-dark');
 });
 
@@ -189,7 +187,7 @@ test('long identifiers wrap instead of overflowing (dark)', async ({ page }) => 
   };
   await page.setViewportSize({ width: 1024, height: 900 });
   await live(page, 'dark', { report });
-  await expect(page.getByRole('heading', { name: 'Declared file inputs changed.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^An input file changed/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await shot(page, 'long-identifiers-dark');
 });
@@ -197,7 +195,7 @@ test('long identifiers wrap instead of overflowing (dark)', async ({ page }) => 
 test('empty search (light)', async ({ page }) => {
   await open(page, app, 'light');
   await page.getByRole('textbox', { name: 'Search tasks' }).fill('no-such-task');
-  await expect(page.getByRole('heading', { name: 'No matching tasks' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nothing matches' })).toBeVisible();
   await shot(page, 'empty-search-light');
 });
 
@@ -215,6 +213,6 @@ test('saved report as offline evidence (light)', async ({ page }) => {
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(sample)),
   });
-  await expect(page.getByText('Saved report · offline evidence.')).toBeVisible();
+  await expect(page.getByText('Saved report.', { exact: true })).toBeVisible();
   await shot(page, 'saved-report-light');
 });
