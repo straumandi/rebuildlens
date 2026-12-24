@@ -69,6 +69,10 @@ fn split_nullable(schema: &mut serde_json::Map<String, Value>) {
     );
 }
 
+/// A counter that says nothing when it is zero, so it is left out of the answer.
+fn is_zero(n: &usize) -> bool {
+    *n == 0
+}
 /// Display-safe text with a length limit; a shortened value ends in `…`.
 fn clip(text: &str) -> String {
     let text = crate::safe(text);
@@ -242,8 +246,12 @@ pub struct Change {
     pub field: String,
     pub kind: DifferenceKind,
     pub change: ChangeType,
-    /// Set only where the value says more than a fingerprint, such as a list of upstream tasks.
+    /// Only where the value says more than a fingerprint, such as a list of upstream tasks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "String")]
     pub before: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "String")]
     pub after: Option<String>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
@@ -254,15 +262,27 @@ pub struct BriefTask {
     pub before_status: CacheStatus,
     pub after_status: CacheStatus,
     pub rule: Rule,
-    /// The conclusion, in one sentence.
-    pub title: String,
+    /// `id` of the entry in `explanations` that applies to this task.
     pub explanation: String,
-    pub next_step: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub changes: Vec<Change>,
+    #[serde(default, skip_serializing_if = "is_zero")]
     pub changes_omitted: usize,
     /// Upstream tasks whose own key changed. Look at these first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub changed_dependencies: Vec<String>,
+    #[serde(default, skip_serializing_if = "is_zero")]
     pub changed_dependencies_omitted: usize,
+}
+/// What a finding means. Tasks with the same finding share one entry.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Explanation {
+    pub id: String,
+    /// The conclusion, in one sentence.
+    pub title: String,
+    pub text: String,
+    pub next_step: String,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -271,6 +291,8 @@ pub struct BriefRun {
     pub path: String,
     pub id: String,
     pub turbo_version: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "f64")]
     pub duration_ms: Option<f64>,
 }
 /// Tasks of the second build, by outcome.
@@ -295,9 +317,13 @@ pub struct Brief {
     pub after: BriefRun,
     pub counts: Counts,
     pub tasks: Vec<BriefTask>,
+    #[serde(default, skip_serializing_if = "is_zero")]
     pub tasks_omitted: usize,
+    /// Each text once, in the order in which `tasks` first use it.
+    pub explanations: Vec<Explanation>,
     /// Limits of this evidence. Mention the ones that matter for your answer.
     pub warnings: Vec<String>,
+    #[serde(default, skip_serializing_if = "is_zero")]
     pub warnings_omitted: usize,
 }
 
@@ -315,6 +341,34 @@ fn change(d: &Difference) -> Change {
         before: value(&d.before),
         after: value(&d.after),
     }
+}
+/// Adds a task's explanation unless an earlier task has the same one, and returns its `id`.
+/// The rule alone is not enough: some rules have more than one text, and the next one of the
+/// same rule gets a number.
+fn explain(t: &model::Task, explanations: &mut Vec<Explanation>) -> Result<String> {
+    let (title, text, next_step) = (clip(&t.title), clip(&t.explanation), clip(&t.next_step));
+    if let Some(known) = explanations
+        .iter()
+        .find(|e| e.title == title && e.text == text && e.next_step == next_step)
+    {
+        return Ok(known.id.clone());
+    }
+    let rule = serde_json::to_value(t.rule)?;
+    let rule = rule.as_str().context("A rule has no name")?;
+    let id = (1..)
+        .map(|n| match n {
+            1 => rule.to_owned(),
+            n => format!("{rule}-{n}"),
+        })
+        .find(|id| explanations.iter().all(|e| e.id != *id))
+        .context("No free explanation id")?;
+    explanations.push(Explanation {
+        id: id.clone(),
+        title,
+        text,
+        next_step,
+    });
+    Ok(id)
 }
 /// Reading order: failures, then causes, then unknowns, then consequences.
 fn order(rule: Rule) -> u8 {
@@ -387,41 +441,42 @@ pub fn brief(report: &Report, paths: [String; 2], task: Option<&str>) -> Result<
         turbo_version: clip(&r.version),
         duration_ms: r.duration_ms,
     };
+    let mut explanations = Vec::new();
+    let tasks = selected
+        .into_iter()
+        .take(TASKS_MAX)
+        .map(|t| {
+            // Metadata names a cause directly, so it is listed before files.
+            let mut changes: Vec<&Difference> = t.changes.iter().collect();
+            changes.sort_by_key(|d| d.kind == DifferenceKind::File);
+            Ok(BriefTask {
+                id: clip(&t.id),
+                before_status: t.before_status,
+                after_status: t.after_status,
+                rule: t.rule,
+                explanation: explain(t, &mut explanations)?,
+                changes_omitted: changes.len().saturating_sub(changes_max),
+                changes: changes.into_iter().take(changes_max).map(change).collect(),
+                changed_dependencies: t
+                    .changed_dependencies
+                    .iter()
+                    .take(NAMES_MAX)
+                    .map(|d| clip(d))
+                    .collect(),
+                changed_dependencies_omitted: t
+                    .changed_dependencies
+                    .len()
+                    .saturating_sub(NAMES_MAX),
+            })
+        })
+        .collect::<Result<_>>()?;
     Ok(Brief {
         before: run(before_path, &report.before),
         after: run(after_path, &report.after),
         counts,
-        tasks: selected
-            .into_iter()
-            .take(TASKS_MAX)
-            .map(|t| {
-                // Metadata names a cause directly, so it is listed before files.
-                let mut changes: Vec<&Difference> = t.changes.iter().collect();
-                changes.sort_by_key(|d| d.kind == DifferenceKind::File);
-                BriefTask {
-                    id: clip(&t.id),
-                    before_status: t.before_status,
-                    after_status: t.after_status,
-                    rule: t.rule,
-                    title: clip(&t.title),
-                    explanation: clip(&t.explanation),
-                    next_step: clip(&t.next_step),
-                    changes_omitted: changes.len().saturating_sub(changes_max),
-                    changes: changes.into_iter().take(changes_max).map(change).collect(),
-                    changed_dependencies: t
-                        .changed_dependencies
-                        .iter()
-                        .take(NAMES_MAX)
-                        .map(|d| clip(d))
-                        .collect(),
-                    changed_dependencies_omitted: t
-                        .changed_dependencies
-                        .len()
-                        .saturating_sub(NAMES_MAX),
-                }
-            })
-            .collect(),
+        tasks,
         tasks_omitted,
+        explanations,
         warnings: report
             .warnings
             .iter()
@@ -569,6 +624,53 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(error.contains("package#task"), "{error}");
+    }
+
+    #[test]
+    fn every_explanation_is_sent_once_and_each_task_finds_its_own() {
+        let build = |start, value: &str| {
+            let mut configured = task("config#build", value, "MISS", json!({"a": "1"}));
+            configured["resolvedTaskDefinition"] = json!({"outputs": [value]});
+            let mut variable = task("env#build", value, "MISS", json!({"a": "1"}));
+            variable["environmentVariables"] = json!({
+                "configured": [format!("API_URL={}", value.repeat(64))], "inferred": []
+            });
+            let mut tasks = vec![configured, variable];
+            tasks
+                .extend(["one", "two", "three"].map(|name| {
+                    task(&format!("{name}#build"), value, "MISS", json!({"a": value}))
+                }));
+            summary(start, "2.11.10", tasks)
+        };
+        let (a, b) = (build(1, "a"), build(9, "b"));
+        let report = model::analyze(json!({"before": a, "after": b})).unwrap();
+        let result = brief(&report, ["a".into(), "b".into()], None).unwrap();
+        assert_eq!(result.tasks.len(), 5);
+        assert_eq!(result.explanations.len(), 3, "{:?}", result.explanations);
+        // One rule with two texts must not mix them up.
+        let ids: BTreeSet<_> = result.explanations.iter().map(|e| e.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            BTreeSet::from(["changed-input", "changed-metadata", "changed-metadata-2"])
+        );
+        for t in &result.tasks {
+            let full = report.tasks.iter().find(|r| r.id == t.id).unwrap();
+            let shown = result
+                .explanations
+                .iter()
+                .find(|e| e.id == t.explanation)
+                .unwrap();
+            assert_eq!(
+                (&shown.title, &shown.text, &shown.next_step),
+                (&full.title, &full.explanation, &full.next_step)
+            );
+        }
+        // Nothing was shortened, so the answer does not talk about omissions.
+        let text = serde_json::to_string(&result).unwrap();
+        assert!(
+            !text.contains("Omitted\":") && !text.contains(":null"),
+            "{text}"
+        );
     }
 
     #[test]

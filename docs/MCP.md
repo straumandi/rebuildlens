@@ -28,6 +28,8 @@ The project is the folder in which the client starts the server. If that is not 
 
 `before` and `after` are Turbo summaries or capture bundles inside the project. "Matching" means the same task names and the same Turbo version. Answers are structured and come with a JSON Schema. Long lists are shortened, and every shortened list says how many entries were left out. Pass `task` to see up to 300 changes of one task.
 
+`compare_builds` sends each explanation text once, in `explanations`. The `explanation` of a task is the `id` of its entry there. A field that would be empty or zero is left out, so an answer without `changesOmitted` is complete.
+
 The same answers are available in a terminal: `rebuildlens builds --json` and `rebuildlens compare --brief`.
 
 ## What it cannot do

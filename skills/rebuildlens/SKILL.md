@@ -46,6 +46,8 @@ Versions after 0.1.0 have a shorter way. In the repository root, this finds the 
 rebuildlens compare --brief
 ```
 
+Each task names its entry in `explanations`, which holds the meaning and the next step. In 0.1.1 and 0.1.2 these texts are in the task itself.
+
 `rebuildlens builds --json` lists the recorded builds, and `--brief --task web#build` shows one task in detail. In 0.1.0 these are unknown options, so name both files and use `--json`.
 
 Put the earlier build first. Exit code 0 means the comparison worked, also when tasks missed the cache. 2 means the input was unusable; the reason is on stderr. 1 occurs only with `--fail-on regression` or `--fail-on miss`.
