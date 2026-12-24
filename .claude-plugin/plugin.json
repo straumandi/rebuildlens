@@ -1,0 +1,19 @@
+{
+  "name": "rebuildlens",
+  "version": "0.2.0",
+  "description": "Explains why a Turborepo task ran again instead of using its cache. Adds read-only tools that compare recorded builds, and a skill for reading the result. Needs the rebuildlens program.",
+  "author": {
+    "name": "Andreas Armanious",
+    "url": "https://github.com/straumandi"
+  },
+  "homepage": "https://straumandi.github.io/rebuildlens/",
+  "repository": "https://github.com/straumandi/rebuildlens",
+  "license": "MIT",
+  "keywords": ["turborepo", "turbo", "cache", "monorepo", "build"],
+  "mcpServers": {
+    "rebuildlens": {
+      "command": "rebuildlens",
+      "args": ["mcp", "--root", "${CLAUDE_PROJECT_DIR}"]
+    }
+  }
+}
