@@ -66,6 +66,7 @@ rebuildlens compare before.json after.json --output report.html --html
 # In a project whose builds ran with --summarize, no file names are needed
 rebuildlens builds       # recorded builds, newest first
 rebuildlens compare      # newest build against the previous one of the same tasks
+rebuildlens history      # tasks that keep running again (after 0.2.1)
 
 # Or let RebuildLens run each build unchanged and capture it (macOS/Linux)
 rebuildlens record --output before.capture --trust -- pnpm turbo run build

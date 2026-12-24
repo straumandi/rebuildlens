@@ -113,7 +113,11 @@ test('an agent can list builds and explain the newest one on both protocol revis
       const { tools } = (await client.request('tools/list')).result;
       // Some clients cannot read a list of types, such as ["string", "null"].
       assert.doesNotMatch(JSON.stringify(tools), /"type":\[|"default":null/);
-      assert.deepEqual(tools.map((t) => t.name).sort(), ['compare_builds', 'list_builds']);
+      assert.deepEqual(tools.map((t) => t.name).sort(), [
+        'compare_builds',
+        'list_builds',
+        'task_history',
+      ]);
       for (const tool of tools) {
         assert.equal(tool.annotations.readOnlyHint, true, tool.name);
         assert.equal(tool.annotations.openWorldHint, false, tool.name);
@@ -122,6 +126,7 @@ test('an agent can list builds and explain the newest one on both protocol revis
       const answers = {
         list_builds: await client.call('list_builds'),
         compare_builds: await client.call('compare_builds'),
+        task_history: await client.call('task_history'),
       };
       for (const tool of tools) {
         const answer = answers[tool.name];
@@ -161,9 +166,10 @@ test('the tool list and the answers stay small', async () => {
     const bytes = (value) => Buffer.byteLength(JSON.stringify(value));
     const answer = async (name) => (await client.call(name)).structuredContent;
     for (const [what, size, limit] of [
-      ['tools/list', bytes((await client.request('tools/list')).result.tools), 7_300],
+      ['tools/list', bytes((await client.request('tools/list')).result.tools), 11_600],
       ['list_builds', bytes(await answer('list_builds')), 450],
       ['compare_builds', bytes(await answer('compare_builds')), 2_000],
+      ['task_history', bytes(await answer('task_history')), 1_500],
     ]) {
       assert.ok(
         size <= limit,
@@ -203,9 +209,40 @@ test('the server reads nothing outside its project and explains refused calls', 
       assert.match(text, reason);
       assert.ok(!text.includes('do-not-repeat') && !text.includes(p.root), text);
     }
+    for (const [args, reason] of [
+      [{ like: '../outside.json' }, /outside the project/],
+      [{ like: 'link.json' }, /outside the project/],
+      [{ like: 'secret.json' }, /expected value/],
+      [{ project: '..' }, /unknown field/],
+    ]) {
+      const result = await client.call('task_history', args);
+      const text = result.content[0].text;
+      assert.equal(result.isError, true, JSON.stringify(args));
+      assert.match(text, reason);
+      assert.ok(!text.includes('do-not-repeat') && !text.includes(p.root), text);
+    }
     client.raw('this is not JSON\n');
     assert.ok(!(await client.call('list_builds')).isError, 'still serving after a bad line');
     assert.equal((await client.close()).code, 0);
+  } finally {
+    await p.remove();
+  }
+});
+
+test('a runs folder that is a link out of the project is refused', async () => {
+  const p = await project();
+  try {
+    const root = path.join(p.base, 'linked');
+    await mkdir(root);
+    await symlink(path.join(p.root, '.turbo'), path.join(root, '.turbo'));
+    const client = connect(['--root', root]);
+    await client.initialize();
+    for (const name of ['list_builds', 'compare_builds', 'task_history']) {
+      const result = await client.call(name);
+      assert.equal(result.isError, true, name);
+      assert.match(result.content[0].text, /\.turbo\/runs is outside the project/);
+    }
+    await client.close();
   } finally {
     await p.remove();
   }
@@ -238,11 +275,63 @@ test('the CLI gives the same short answers, and they match their published schem
   }
 });
 
+// The committed corpus holds summaries of real Turbo runs, see docs/TURBO_SEMANTICS.md.
+test('the history of real builds is the same in the CLI and over MCP', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'rebuildlens-history-'));
+  try {
+    await mkdir(path.join(root, '.turbo/runs'), { recursive: true });
+    const corpus = 'docs/evidence/turbo-semantics/native-cases.json';
+    const { records } = JSON.parse(await readFile(corpus, 'utf8'));
+    for (const { name, summary } of records)
+      await writeFile(path.join(root, `.turbo/runs/${name}.json`), JSON.stringify(summary));
+    const run = (...args) => spawnSync(bin, args, { cwd: root, encoding: 'utf8' });
+    const history = JSON.parse(run('history', '--json').stdout);
+    const schema = JSON.parse(run('schema', '--contract', 'history').stdout);
+    assert.equal(schemaErrors(schema, history), null);
+
+    const { series, tasks } = history;
+    assert.equal(series.builds, records.length);
+    assert.equal(series.oldest.path, '.turbo/runs/baseline.json');
+    assert.equal(series.newest.path, '.turbo/runs/failed-build.json');
+    const [task] = tasks;
+    const count = (wanted) =>
+      records.filter(({ summary: { tasks: t } }) => {
+        const { exitCode } = t[0].execution;
+        return wanted === (exitCode ? 'FAILED' : t[0].cache.status);
+      }).length;
+    assert.deepEqual(
+      [task.id, task.reused, task.executed, task.failed],
+      ['@fixture/app#build', count('HIT'), count('MISS'), 1],
+    );
+    // The first build is no repetition.
+    assert.equal(task.ranAgain.sameKey + task.ranAgain.changedKey, task.executed - 1);
+    assert.ok(task.ranAgain.sameKey >= 2, 'forced and not cacheable');
+    assert.equal(task.lastReused.path, '.turbo/runs/declared-output-not-produced-again.json');
+
+    const client = connect(['--root', root]);
+    await client.initialize();
+    assert.deepEqual((await client.call('task_history')).structuredContent, history);
+    const { structuredContent: two } = await client.call('task_history', { limit: 2 });
+    assert.deepEqual([two.series.builds, two.notRead], [2, records.length - 2]);
+    await client.close();
+
+    const text = run('history').stdout;
+    assert.match(text, /@fixture\/app#build/);
+    assert.match(text, /last reused in \.turbo\/runs\/declared-output-not-produced-again\.json/);
+    assert.equal(run('history', '--like', 'missing.json').status, 2);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('a project without recorded builds gets a next step', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'rebuildlens-empty-'));
   try {
     const run = (...args) => spawnSync(bin, args, { cwd: dir, encoding: 'utf8' });
     assert.match(run('builds').stdout, /--summarize/);
+    const history = run('history');
+    assert.equal(history.status, 0);
+    assert.match(history.stdout, /at least two builds/);
     const compared = run('compare');
     assert.equal(compared.status, 2);
     assert.match(compared.stderr, /--summarize/);

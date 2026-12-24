@@ -17,7 +17,7 @@ rebuildlens --version
 
 If it is missing, tell the user and point to the install steps: https://github.com/straumandi/rebuildlens#get-started. Verify the published checksum before you run a download. There is no npm package or crate; do not install one with a similar name.
 
-If your client offers the `compare_builds` tool of the RebuildLens MCP server, call that instead of the commands below and continue with step 4.
+If your client offers the `compare_builds` tool of the RebuildLens MCP server, call that (or `task_history`, if builds are slow again and again) instead of the commands below and continue with step 4.
 
 ## 2. Get two summaries
 
@@ -50,7 +50,17 @@ Each task names its entry in `explanations`, which holds the meaning and the nex
 
 `rebuildlens builds --json` lists the recorded builds, and `--brief --task web#build` shows one task in detail. In 0.1.0 these are unknown options, so name both files and use `--json`.
 
-Put the earlier build first. Exit code 0 means the comparison worked, also when tasks missed the cache. 2 means the input was unusable; the reason is on stderr. 1 occurs only with `--fail-on regression` or `--fail-on miss`.
+If builds are slow again and again, one comparison is not enough. Versions after 0.2.1 count over up to 50 recorded builds which tasks keep running again, the most expensive first:
+
+```sh
+rebuildlens history --json
+```
+
+- `ranAgain.changedKey`: something changed each time. Compare two of these builds to see what.
+- `ranAgain.sameKey`: nothing that Turbo hashes changed. Look at `cacheDisabled` first, then at `--force` and at whether the cache was restored. It does not prove that a cache entry was deleted.
+- `lastReused` is the last build that reused the task. If it is missing, none of these builds did.
+
+Put the earlier build first in a comparison. Exit code 0 means the comparison worked, also when tasks missed the cache. 2 means the input was unusable; the reason is on stderr. 1 occurs only with `--fail-on regression` or `--fail-on miss`.
 
 Start with the tasks that missed:
 
