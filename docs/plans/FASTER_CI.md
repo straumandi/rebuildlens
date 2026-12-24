@@ -31,17 +31,17 @@ No assertion was dropped.
 
 Sengi runners with 2 CPUs, 24 December 2026, with warm caches.
 
-| Job        | Before          | After     |
-| ---------- | --------------- | --------- |
-| `check`    | 256 s (one job) | 88 s      |
-| `browser`  | in `check`      | 111 s     |
-| `visual`   | in `check`      | 65 s      |
-| `security` | 32 s            | 20 s      |
-| Whole run  | 287 s           | PENDING s |
+| Job        | Before          | After |
+| ---------- | --------------- | ----- |
+| `check`    | 256 s (one job) | 77 s  |
+| `browser`  | in `check`      | 112 s |
+| `visual`   | in `check`      | 59 s  |
+| `security` | 32 s            | 24 s  |
+| Whole run  | 287 s           | 130 s |
 
-With empty caches, the first run took 183 s for its slowest job.
+With empty caches, the slowest job took 183 s.
 
-The jobs together use about as much machine time as before. The gain is the shorter wait.
+All jobs together: 277 s of machine time, before 297 s. The main gain is the shorter wait.
 
 ## Risks
 
