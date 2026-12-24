@@ -50,12 +50,12 @@ jobs:
           cache: pnpm
       - name: Install RebuildLens
         run: |
-          curl -fsSLO "https://github.com/straumandi/rebuildlens/releases/download/v0.1.1/rebuildlens-0.1.1-x86_64-unknown-linux-gnu.tar.gz"
-          curl -fsSLO "https://github.com/straumandi/rebuildlens/releases/download/v0.1.1/rebuildlens-0.1.1-x86_64-unknown-linux-gnu.SHA256SUMS"
-          curl -fsSLO "https://github.com/straumandi/rebuildlens/releases/download/v0.1.1/rebuildlens-0.1.1-x86_64-unknown-linux-gnu.cdx.json"
-          sha256sum -c rebuildlens-0.1.1-x86_64-unknown-linux-gnu.SHA256SUMS
-          tar -xzf rebuildlens-0.1.1-x86_64-unknown-linux-gnu.tar.gz
-          echo "$PWD/rebuildlens-0.1.1-x86_64-unknown-linux-gnu/bin" >> "$GITHUB_PATH"
+          curl -fsSLO "https://github.com/straumandi/rebuildlens/releases/download/v0.1.2/rebuildlens-0.1.2-x86_64-unknown-linux-gnu.tar.gz"
+          curl -fsSLO "https://github.com/straumandi/rebuildlens/releases/download/v0.1.2/rebuildlens-0.1.2-x86_64-unknown-linux-gnu.SHA256SUMS"
+          curl -fsSLO "https://github.com/straumandi/rebuildlens/releases/download/v0.1.2/rebuildlens-0.1.2-x86_64-unknown-linux-gnu.cdx.json"
+          sha256sum -c rebuildlens-0.1.2-x86_64-unknown-linux-gnu.SHA256SUMS
+          tar -xzf rebuildlens-0.1.2-x86_64-unknown-linux-gnu.tar.gz
+          echo "$PWD/rebuildlens-0.1.2-x86_64-unknown-linux-gnu/bin" >> "$GITHUB_PATH"
       - name: Build the base commit
         run: |
           mkdir -p "$RUNNER_TEMP/captures"

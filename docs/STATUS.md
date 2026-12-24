@@ -1,6 +1,6 @@
 # Current implementation
 
-This describes version 0.1.1. Exact check
+This describes version 0.1.2. Exact check
 evidence for a commit lives in [the release record](RELEASE_CHECK_RECORD.md);
 refresh it for each release candidate instead of copying old results. The broader
 [implementation plan](IMPLEMENTATION_PLAN.md) remains the target design.
