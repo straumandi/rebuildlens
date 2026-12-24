@@ -514,7 +514,7 @@ pub fn comparability(before: &Value, after: &Value) -> Result<Vec<String>> {
 
 /// Turbo versions whose real summaries were validated end to end by `pnpm compat:matrix`
 /// (docs/COMPATIBILITY.md). Other 2.x versions are parsed but named as unverified.
-pub const VERIFIED_TURBO: &[&str] = &["2.9.18", "2.10.13", "2.11.10"];
+pub const VERIFIED_TURBO: &[&str] = &["2.9.18", "2.10.13", "2.11.10", "2.11.17"];
 pub fn unverified_turbo(version: &str) -> Option<String> {
     (!VERIFIED_TURBO.contains(&version)).then(|| {
         format!(
