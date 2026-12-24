@@ -4,6 +4,10 @@ All notable changes to RebuildLens are recorded here. Versions follow [Semantic 
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-24
+
+Summary: [release notes](docs/release-notes/v0.2.0.md).
+
 - **Changed format:** `compare --brief` and the MCP tool `compare_builds` send each explanation once. A task has `explanation`, the `id` of an entry in the new list `explanations`, in place of its own `title`, `explanation` and `nextStep` texts. Fields that would be empty or zero are left out. The full report (`compare --json`) is unchanged.
 
 ## 0.1.2 - 2026-12-24
