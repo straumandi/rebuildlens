@@ -473,6 +473,35 @@ try {
     cancellation.comparison =
       'Rejected as empty/incomplete evidence (exit 2); native run exit alone is not completion evidence';
   }
+  // The history of all these real builds, against a count made here from the same summaries.
+  const again = { ms: 0, sameKey: 0, changedKey: 0 };
+  records.forEach((record, i) => {
+    const task = buildTask(record);
+    if (i === 0 || task.cache.status !== 'MISS' || task.execution.exitCode !== 0) return;
+    again[task.hash === buildTask(records[i - 1]).hash ? 'sameKey' : 'changedKey'] += 1;
+    again.ms += task.execution.endTime - task.execution.startTime;
+  });
+  assert.ok(again.sameKey >= 2 && again.changedKey >= 5, 'the corpus covers both cases');
+  const listed = execute(
+    path.join(root, 'target/debug/rebuildlens'),
+    ['history', temp, '--json'],
+    root,
+  );
+  assert.equal(listed.status, 0, listed.stderr);
+  const history = JSON.parse(listed.stdout);
+  assert.equal(history.series.builds, records.length);
+  assert.equal(history.tasks.length, 1);
+  assert.deepEqual(history.tasks[0].ranAgain, again);
+  assert.equal(history.tasks[0].failed, 1);
+  assert.equal(history.tasks[0].cacheDisabled, true);
+  const reused = records.filter((r) => buildTask(r).cache.status === 'HIT');
+  assert.equal(history.tasks[0].reused, reused.length);
+  assert.equal(
+    history.tasks[0].lastReused.startedAtMs,
+    reused.at(-1).summary.execution.startTime,
+    'since when the task was not reused',
+  );
+  assert.equal(history.skipped?.length ?? 0, cancelledFiles.length, 'the interrupted build');
   // A no-script task is a native skipped/absent outcome, never a guessed cache hit.
   const noops = disabledAgain.summary.tasks.filter((t) => t.task === 'noop');
   assert.equal(
@@ -507,7 +536,7 @@ try {
     );
   }
   console.log(
-    `Verified ${records.length} real Turbo runs: reuse/restoration, force/inner-cache counterexample, source/global/env/config/lockfile/external-lock/toolchain/non-cacheable/failure cases.`,
+    `Verified ${records.length} real Turbo runs and their history: reuse/restoration, force/inner-cache counterexample, source/global/env/config/lockfile/external-lock/toolchain/non-cacheable/failure cases.`,
   );
 } finally {
   await rm(temp, { recursive: true, force: true });

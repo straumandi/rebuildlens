@@ -4,6 +4,8 @@ All notable changes to RebuildLens are recorded here. Versions follow [Semantic 
 
 ## Unreleased
 
+- New: `rebuildlens history` and the MCP tool `task_history` show over up to 50 recorded builds which tasks keep running again: how often each was reused, ran or failed, whether its key was the same, and when it was last reused. See [the MCP guide](docs/MCP.md#tools).
+
 ## 0.2.1 - 2026-12-24
 
 Summary: [release notes](docs/release-notes/v0.2.1.md).

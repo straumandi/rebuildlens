@@ -1,6 +1,6 @@
 # MCP server for coding agents
 
-`rebuildlens mcp` serves two read-only tools over the [Model Context Protocol](https://modelcontextprotocol.io) on stdin and stdout. The agent's client starts it; there is no account, network port or background process. It is available since version 0.1.1.
+`rebuildlens mcp` serves three read-only tools over the [Model Context Protocol](https://modelcontextprotocol.io) on stdin and stdout. The agent's client starts it; there is no account, network port or background process. It is available since version 0.1.1.
 
 ## Set up
 
@@ -32,16 +32,25 @@ The server gets the folder of the open Claude Code project as `--root`. If you r
 
 ## Tools
 
-| Tool             | Input                                                       | Answer                                                                                                                                                                         |
-| ---------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `list_builds`    | `limit` (default 10, at most 50)                            | The Turbo summaries in `.turbo/runs`, newest first, with task names, cache hits and misses. Files that are not a usable summary are listed with the reason                     |
-| `compare_builds` | `before` and `after` (optional together), `task` (optional) | Each task that was not reused, causes first, with the changed inputs, dependencies or configuration. Without input it compares the newest build with the previous matching one |
+| Tool             | Input                                                       | Answer                                                                                                                                                                              |
+| ---------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_builds`    | `limit` (default 10, at most 50)                            | The Turbo summaries in `.turbo/runs`, newest first, with task names, cache hits and misses. Files that are not a usable summary are listed with the reason                          |
+| `compare_builds` | `before` and `after` (optional together), `task` (optional) | Each task that was not reused, causes first, with the changed inputs, dependencies or configuration. Without input it compares the newest build with the previous matching one      |
+| `task_history`   | `limit` (default and at most 50), `like` (optional)         | For each task over many builds: how often it was reused, ran or failed, whether its key was the same when it ran again, and the last build that reused it. Most repeated time first |
 
 `before` and `after` are Turbo summaries or capture bundles inside the project. "Matching" means the same task names and the same Turbo version. Answers are structured and come with a JSON Schema. Long lists are shortened, and every shortened list says how many entries were left out. Pass `task` to see up to 300 changes of one task.
 
 `compare_builds` sends each explanation text once, in `explanations`. The `explanation` of a task is the `id` of its entry there. A field that would be empty or zero is left out, so an answer without `changesOmitted` is complete.
 
-The same answers are available in a terminal: `rebuildlens builds --json` and `rebuildlens compare --brief`.
+`task_history` is available after version 0.2.1. It counts only builds with the same task names and Turbo version as the newest build, or as the summary in `like`. Other builds are listed in `otherSeries` with a path to pass as `like`. How to read a task:
+
+- `ranAgain` leaves out the first build that has the task. `sameKey` and `changedKey` compare its key with the last build that had it. A missing key is `unknownKey`, never "the same".
+- `changedKey` is often correct: something changed. Use `compare_builds` with two of the builds to see what.
+- `sameKey` does not prove that a cache entry was deleted or that a remote cache was unavailable. `cacheDisabled` means that `turbo.json` sets `cache: false` for the task, and a task that failed is not cached.
+- `ranAgain.ms` adds up the recorded time of one task. Tasks can run at the same time, so these times do not add up to the duration of a build.
+- `otherTasks` counts the tasks that were always reused, except when first seen.
+
+The same answers are available in a terminal: `rebuildlens builds --json`, `rebuildlens compare --brief` and `rebuildlens history --json`.
 
 ## What it cannot do
 

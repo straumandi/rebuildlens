@@ -4,6 +4,7 @@ mod brief;
 mod bundle;
 mod capture;
 mod catalog;
+mod history;
 mod mcp;
 mod model;
 mod policy;
@@ -75,6 +76,24 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Show which tasks keep running again over many recorded builds
+    #[command(
+        after_help = "Counts only builds with the same task names and Turbo version: those of the newest build, or of --like. Runs nothing. A task that ran again was not necessarily wrong to run."
+    )]
+    History {
+        /// Folder that contains .turbo/runs (the repository root)
+        #[arg(default_value = ".")]
+        project: PathBuf,
+        /// How many builds to read, at most 50
+        #[arg(long, default_value_t = brief::BUILDS_MAX)]
+        limit: usize,
+        /// Count the builds with the same tasks and Turbo version as this summary
+        #[arg(long, value_name = "SUMMARY")]
+        like: Option<PathBuf>,
+        /// Print JSON on stdout (schema: `rebuildlens schema --contract history`)
+        #[arg(long)]
+        json: bool,
+    },
     /// Serve read-only tools to a coding agent over MCP (stdin and stdout)
     #[command(
         after_help = "Example:\n  claude mcp add rebuildlens -- rebuildlens mcp\n  codex mcp add rebuildlens -- rebuildlens mcp\n\nThe tools list and compare Turbo summaries inside the project folder. They run no build and write no file."
@@ -138,9 +157,9 @@ enum Commands {
     },
     /// Emit a versioned JSON Schema for frontend and tooling contracts
     Schema {
-        /// `report` is the portable report format, `brief` and `builds` are the short answers
-        /// for agents, `api` covers local API payloads
-        #[arg(long, default_value = "report", value_parser = ["report", "brief", "builds", "api"])]
+        /// `report` is the portable report format, `brief`, `builds` and `history` are the
+        /// short answers for agents, `api` covers local API payloads
+        #[arg(long, default_value = "report", value_parser = ["report", "brief", "builds", "history", "api"])]
         contract: String,
     },
 }
@@ -164,6 +183,7 @@ async fn run(cli: Cli) -> Result<u8> {
                 "api" => schemars::schema_for!(api::ApiContract),
                 "brief" => schemars::schema_for!(brief::Brief),
                 "builds" => schemars::schema_for!(brief::Builds),
+                "history" => schemars::schema_for!(history::History),
                 _ => schemars::schema_for!(model::Report),
             };
             println!("{}", serde_json::to_string_pretty(&schema)?);
@@ -188,6 +208,25 @@ async fn run(cli: Cli) -> Result<u8> {
                 println!("{}", serde_json::to_string_pretty(&list)?);
             } else {
                 render_builds(&list);
+            }
+            Ok(0)
+        }
+        Commands::History {
+            project,
+            limit,
+            like,
+            json,
+        } => {
+            anyhow::ensure!(
+                project.is_dir(),
+                "{} is not a folder.",
+                safe(&project.display().to_string())
+            );
+            let history = history::history(&project, limit, like.as_deref())?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&history)?);
+            } else {
+                render_history(&history);
             }
             Ok(0)
         }
@@ -411,6 +450,83 @@ fn render_builds(list: &brief::Builds) {
     }
     if let Some(hint) = &list.hint {
         println!("  {hint}\n");
+    }
+}
+fn render_history(h: &history::History) {
+    let Some(series) = &h.series else {
+        println!("\n  RebuildLens · no build to count\n");
+        for note in &h.notes {
+            println!("  {note}\n");
+        }
+        return;
+    };
+    println!(
+        "\n  RebuildLens · {} build(s) of {} · Turbo {}\n  from {}\n  to   {}\n",
+        series.builds,
+        series.task_names.join(", "),
+        series.turbo_version,
+        series.oldest.path,
+        series.newest.path
+    );
+    for t in &h.tasks {
+        let again = &t.ran_again;
+        println!(
+            "  {}\n    {} reused, {} executed, {} failed, {} unknown{}",
+            t.id,
+            t.reused,
+            t.executed,
+            t.failed,
+            t.unknown,
+            if t.cache_disabled {
+                " · cache: false"
+            } else {
+                ""
+            }
+        );
+        println!(
+            "    ran again for {:.1} s: {} with the same key, {} with another key, {} with an unknown key",
+            again.ms / 1000.,
+            again.same_key,
+            again.changed_key,
+            again.unknown_key
+        );
+        match &t.last_reused {
+            Some(build) => println!("    last reused in {}\n", build.path),
+            None => println!("    never reused in these builds\n"),
+        }
+    }
+    if h.tasks_omitted > 0 {
+        println!("  {} more task(s) not shown.\n", h.tasks_omitted);
+    }
+    if h.other_tasks > 0 {
+        println!(
+            "  {} task(s) have nothing to report: reused, except when first seen.\n",
+            h.other_tasks
+        );
+    }
+    for other in &h.other_series {
+        println!(
+            "  Not counted: {} build(s) of {} with Turbo {}; use --like {}\n",
+            other.builds,
+            other.task_names.join(", "),
+            other.turbo_version,
+            other.newest
+        );
+    }
+    if h.other_series_omitted > 0 {
+        println!(
+            "  {} more kind(s) of build not shown.\n",
+            h.other_series_omitted
+        );
+    }
+    for s in &h.skipped {
+        println!("  {} was skipped: {}\n", s.path, s.reason);
+    }
+    if h.not_read > 0 {
+        println!("  {} older file(s) not read; see --limit.\n", h.not_read);
+    }
+    for note in &h.notes {
+        println!("  {note}\n");
     }
 }
 fn render(r: &model::Report) {

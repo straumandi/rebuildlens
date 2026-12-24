@@ -21,10 +21,10 @@ pub const BUILDS_MAX: usize = 50;
 pub const BUILDS_DEFAULT: usize = 10;
 /// Directory entries looked at before choosing the newest summaries.
 const SCAN_MAX: usize = 10_000;
-const TASKS_MAX: usize = 40;
+pub const TASKS_MAX: usize = 40;
 const CHANGES_MAX: usize = 15;
 const CHANGES_SINGLE_MAX: usize = 300;
-const NAMES_MAX: usize = 20;
+pub const NAMES_MAX: usize = 20;
 const TEXT_MAX: usize = 300;
 
 /// Removes Rust number formats such as `uint` from a schema. They are not part of JSON Schema,
@@ -70,11 +70,11 @@ fn split_nullable(schema: &mut serde_json::Map<String, Value>) {
 }
 
 /// A counter that says nothing when it is zero, so it is left out of the answer.
-fn is_zero(n: &usize) -> bool {
+pub fn is_zero(n: &usize) -> bool {
     *n == 0
 }
 /// Display-safe text with a length limit; a shortened value ends in `…`.
-fn clip(text: &str) -> String {
+pub fn clip(text: &str) -> String {
     let text = crate::safe(text);
     if text.chars().count() <= TEXT_MAX {
         return text;
@@ -143,8 +143,20 @@ fn describe(path: String, v: &Value) -> Result<Build> {
     })
 }
 
-/// Lists the newest Turbo summaries of a project. Reads files only; symlinks are not followed.
-pub fn builds(project: &Path, limit: usize) -> Result<Builds> {
+/// What one pass over the runs folder found.
+pub struct Scan<T> {
+    pub found: Vec<T>,
+    pub skipped: Vec<Skipped>,
+    /// Older files that were not read.
+    pub omitted: usize,
+}
+/// Reads the newest Turbo summaries of a project and keeps what `extract` returns for each path
+/// and summary, one file at a time. Reads files only; symlinks are not followed.
+pub fn scan<T>(
+    project: &Path,
+    limit: usize,
+    extract: impl Fn(String, &Value) -> Result<T>,
+) -> Result<Scan<T>> {
     let limit = limit.clamp(1, BUILDS_MAX);
     let folder = project.join(RUNS);
     let mut files: Vec<(SystemTime, String)> = Vec::new();
@@ -166,17 +178,31 @@ pub fn builds(project: &Path, limit: usize) -> Result<Builds> {
     }
     files.sort_by(|a, b| b.cmp(a));
     let omitted = files.len().saturating_sub(limit);
-    let (mut builds, mut skipped) = (Vec::new(), Vec::new());
+    let (mut found, mut skipped) = (Vec::new(), Vec::new());
     for (_, name) in files.into_iter().take(limit) {
         let path = format!("{RUNS}/{name}");
-        match crate::read(&folder.join(&name)).and_then(|v| describe(path.clone(), &v)) {
-            Ok(build) => builds.push(build),
+        match crate::read(&folder.join(&name)).and_then(|v| extract(path.clone(), &v)) {
+            Ok(item) => found.push(item),
             Err(e) => skipped.push(Skipped {
                 path,
                 reason: clip(&format!("{e:#}")),
             }),
         }
     }
+    Ok(Scan {
+        found,
+        skipped,
+        omitted,
+    })
+}
+
+/// Lists the newest Turbo summaries of a project.
+pub fn builds(project: &Path, limit: usize) -> Result<Builds> {
+    let Scan {
+        found: mut builds,
+        skipped,
+        omitted,
+    } = scan(project, limit, describe)?;
     // The copy or checkout time of a file can differ from the time of the build.
     builds.sort_by(|a, b| {
         b.started_at_ms
