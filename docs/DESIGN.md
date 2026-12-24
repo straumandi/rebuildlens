@@ -8,9 +8,11 @@ The original mark in `assets/logo.svg` uses two interlocking diagonal facets: a 
 
 ## Application
 
-The reading order is build pair → task counts → task selection → finding → evidence. A quiet task rail gives way to a clear selected task, before/after outcomes, a highlighted explanation and its next step. Differences, dependency links, and provenance sit in keyboard-navigable tabs. Selected tasks use a border, inset marker, and pressed state in addition to color. Search supports Ctrl/Cmd+K.
+The first line says the whole result in one sentence, next to the two builds it compares. Below it, a grouped task list stands beside the answer for the selected task. The answer reads from top to bottom: outcome before and after, what happened, why, what was different, linked tasks, the next step, and where the evidence comes from with its limits. No tabs, no counters without a sentence, no panel that repeats another one. Selection uses a marker and `aria-selected` in addition to color. Search supports Ctrl/Cmd+K, and arrow keys move through the list.
 
-On small screens, task navigation precedes detail, the task list scrolls in a bounded region, before/after fingerprints stack, and evidence tabs wrap their labels without clipping. Long identifiers and hashes break inside their containers. Explanations keep their limits: changed fingerprints do not expose source text, a dependency link is not proof of changed output bytes, and a cache miss can be correct.
+On narrow screens the list comes first; choosing a task shows its answer with a way back. Long identifiers and hashes break inside their containers. Sentences keep their limits: changed fingerprints do not expose source text, a dependency link is not proof of changed output bytes, and a cache miss can be correct.
+
+The layout comes from `packages/ui/workbench.tsx` and `workbench.css`, which are identical in the three Lens repositories; change them in all three. The sentences come from `packages/ui/wording.ts`. Change a sentence there, not in a component, and extend `tests/e2e/wording.spec.ts`.
 
 ## Project site
 
@@ -20,6 +22,6 @@ Write for someone who has never seen the tool: say what it does and what the rea
 
 ## Interaction and accessibility
 
-Use the rem tokens in `packages/ui/styles.css`; no text below 12px. Pair status text with color, preserve clear focus outlines, keyboard tabs and Radix dialog focus handling, and maintain the shared 44px creator-credit target. The site and app share system-aware light/dark themes and reduced-motion support. Keep the full creator credit: “Made with ♥ by Andreas Armanious”, linked to his GitHub profile.
+Use the rem tokens in `packages/ui/styles.css`; no text below 12px. Pair status text with color, preserve clear focus outlines, the keyboard patterns of the list and tabs, and Radix dialog focus handling, and maintain the shared 44px creator-credit target. The site and app share system-aware light/dark themes and reduced-motion support. Keep the full creator credit: “Made with ♥ by Andreas Armanious”, linked to his GitHub profile.
 
 Check actual browser captures at mobile, tablet, and desktop widths in both themes. Run workflow tests and axe audits; visual polish does not waive accessibility or evidence correctness. Publication and release remain separate owner actions.

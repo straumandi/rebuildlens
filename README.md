@@ -127,9 +127,9 @@ The skill does not install the program itself. Comparing never runs anything. `r
 
 The inspector opens with `rebuildlens demo` (or `cargo run -- demo` in a checkout); in a checkout, the matching project site runs through `pnpm dev:site`. The app and project site share a blue split-frame identity, with matching light and dark themes. The original vector logo is available in [assets/logo.svg](assets/logo.svg).
 
-Search tasks with Ctrl/Cmd+K, filter executions, changed inputs, unknown causes or unmatched tasks, reopen an exported report as offline evidence, inspect a finding, compare fingerprints, follow dependencies, and review exports. The workspace uses slate surfaces, ink typography, and an electric-blue accent. Build pairs and task outcomes lead into a focused finding, followed by its evidence trail. Search, selected-task feedback, and narrow-screen layouts keep the investigation usable on smaller screens. Explanations lead; raw evidence stays one click away.
+The first line says what happened in one sentence. Below it, every task has its reason; choose one to see what was different, which tasks it depends on, and what to do next. Search with Ctrl/Cmd+K, filter by changed input or unknown cause, reopen an exported report, and review an export before you share it. It works with the keyboard and on a phone.
 
-![RebuildLens inspector in dark mode with a selected task, finding, and evidence trail](assets/inspector-preview.webp)
+![RebuildLens inspector: the result in one sentence, the list of tasks, and the reason why the selected task ran](assets/inspector-preview.webp)
 
 <details>
 <summary>See the matching project site</summary>

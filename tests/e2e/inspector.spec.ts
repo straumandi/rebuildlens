@@ -19,23 +19,33 @@ async function audit(page: import('@playwright/test').Page) {
 test('recorded workflow, themes, export, and mobile', async ({ page }) => {
   if (process.env.PREVIEW_DIR) await mkdir(process.env.PREVIEW_DIR, { recursive: true });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Declared file inputs changed.' })).toBeVisible();
-  await expect(page.getByText('src/index.js', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'An input file changed: src/index.js' }),
+  ).toBeVisible();
+  await expect(page.getByRole('rowheader', { name: /src\/index\.js/ })).toBeVisible();
   await audit(page);
   await page.screenshot({ path: preview('app-light.png'), fullPage: true });
   await page.getByRole('button', { name: 'Switch to dark theme' }).click();
   await audit(page);
   await page.screenshot({ path: preview('app-dark.png'), fullPage: true });
-  await page.getByRole('button', { name: '@fixture/web build', exact: false }).first().click();
-  await expect(page.getByRole('heading', { name: 'An upstream task hash changed.' })).toBeVisible();
-  await page.getByRole('tab', { name: /Dependencies/ }).click();
-  await page.getByRole('button', { name: '@fixture/shared#build Hash changed' }).click();
-  await expect(page.getByRole('heading', { name: 'Declared file inputs changed.' })).toBeVisible();
+  await page.getByRole('option', { name: /^web#build/ }).click();
+  await expect(
+    page.getByRole('heading', {
+      name: 'A task before it has a new cache key: @fixture/shared#build',
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('row', { name: /@fixture\/shared#build ran New cache key/ }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: '@fixture/shared#build' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'An input file changed: src/index.js' }),
+  ).toBeVisible();
   await page.keyboard.press('Control+k');
   await expect(page.getByRole('textbox', { name: 'Search tasks' })).toBeFocused();
   await page.getByRole('textbox', { name: 'Search tasks' }).fill('nothingmatches');
-  await expect(page.getByRole('heading', { name: 'No matching tasks' })).toBeVisible();
-  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(page.getByRole('heading', { name: 'Nothing matches' })).toBeVisible();
+  await page.getByRole('button', { name: 'Clear search and filter' }).click();
   await page.getByRole('button', { name: 'Export', exact: true }).click();
   await expect(
     page.getByText(
@@ -55,7 +65,7 @@ test('live Rust session and two-summary import @live', async ({ page }) => {
   const s = await session();
   try {
     await page.goto(s.url);
-    await expect(page.getByText('Local evidence session', { exact: true })).toBeVisible();
+    await expect(page.getByText('Local session', { exact: true })).toBeVisible();
     expect(page.url()).not.toContain('session=');
     await page.getByRole('button', { name: 'Compare builds' }).click();
     const parsed: unknown = JSON.parse(await readFile('fixtures/turbo/before.json', 'utf8'));
@@ -73,7 +83,7 @@ test('live Rust session and two-summary import @live', async ({ page }) => {
     await page.getByRole('button', { name: 'Close dialog' }).click();
     await expect(page.getByText('imported-before', { exact: true })).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: 'Declared file inputs changed.' }),
+      page.getByRole('heading', { name: 'An input file changed: src/index.js' }),
     ).toBeVisible();
   } finally {
     await s.close();
@@ -122,7 +132,9 @@ test('site explorer, accessibility and mobile', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Switch to light theme' })).toHaveCount(2);
   await audit(page);
   await page.getByRole('link', { name: 'Try it in the browser' }).click();
-  await expect(page.getByRole('heading', { name: 'Declared file inputs changed.' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'An input file changed: src/index.js' }),
+  ).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: preview('site-mobile.png'), fullPage: true });
@@ -134,7 +146,9 @@ test('project site uses only bundled recorded data and states the release bounda
   page.on('request', (request) => requests.push(request.url()));
   await page.goto('http://127.0.0.1:5174/rebuildlens/');
   await page.getByRole('link', { name: 'Try it in the browser' }).click();
-  await expect(page.getByRole('heading', { name: 'Declared file inputs changed.' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'An input file changed: src/index.js' }),
+  ).toBeVisible();
   // No visitor upload, hosted execution or local session: one origin and no API calls.
   expect(requests.filter((url) => new URL(url).origin !== 'http://127.0.0.1:5174')).toEqual([]);
   expect(requests.filter((url) => new URL(url).pathname.includes('/api/'))).toEqual([]);
@@ -180,22 +194,25 @@ async function smallestVisibleFontSize(page: import('@playwright/test').Page) {
     return min;
   });
 }
-test('accessibility baseline: text floor, keyboard tabs and plurals', async ({ page }) => {
+test('accessibility baseline: text floor and one tab stop for the list', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Declared file inputs changed.' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'An input file changed: src/index.js' }),
+  ).toBeVisible();
   expect(await smallestVisibleFontSize(page)).toBeGreaterThanOrEqual(12);
-  await expect(page.getByText('1 evidence difference', { exact: true }).first()).toBeVisible();
-  const first = page.getByRole('tab', { name: /Differences/ });
-  const last = page.getByRole('tab', { name: 'Evidence & limits' });
+  // The list is one tab stop; arrows, Home and End move the choice.
+  const first = page.getByRole('option', { name: /^shared#build/ });
+  const last = page.getByRole('option', { name: /^api#test/ });
   await expect(last).toHaveAttribute('tabindex', '-1');
   await first.focus();
   await page.keyboard.press('End');
   await expect(last).toBeFocused();
   await expect(last).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('heading', { name: 'This task came from the cache.' })).toBeVisible();
   await page.keyboard.press('Home');
   await expect(first).toBeFocused();
-  await page.keyboard.press('ArrowLeft');
-  await expect(last).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('option', { name: /^shared#test/ })).toBeFocused();
 });
 test('theme follows the system and survives blocked storage', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -210,13 +227,15 @@ test('theme follows the system and survives blocked storage', async ({ page }) =
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.getByRole('button', { name: 'Switch to light theme' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(page.getByRole('heading', { name: 'Declared file inputs changed.' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'An input file changed: src/index.js' }),
+  ).toBeVisible();
 });
 test('site keeps one heading outline and the text floor', async ({ page }) => {
   await page.goto('http://127.0.0.1:5174/rebuildlens/');
   await expect(page.locator('h1')).toHaveCount(1);
   await expect(
-    page.getByRole('heading', { level: 3, name: 'What changed between builds?' }),
+    page.getByRole('heading', { level: 3, name: '4 of 6 tasks ran in the second build.' }),
   ).toBeVisible();
   expect(await smallestVisibleFontSize(page)).toBeGreaterThanOrEqual(12);
 });
@@ -301,7 +320,7 @@ test('redesign keeps navigation and evidence readable across screen sizes', asyn
           await tab.scrollIntoViewIfNeeded();
           const fits = await tab.evaluate((el) => {
             const box = el.getBoundingClientRect();
-            const detail = el.closest('.task-detail, .s-code')!.getBoundingClientRect();
+            const detail = el.closest('.s-code')!.getBoundingClientRect();
             return (
               box.left >= detail.left &&
               box.right <= detail.right &&
@@ -362,8 +381,8 @@ test('refreshing captures preserves unavailable selections explicitly and blocks
   const s = await session(['open', dir, '--no-browser']);
   try {
     await page.goto(s.url);
-    const before = page.getByLabel('Before build');
-    const after = page.getByLabel('After build');
+    const before = page.getByRole('combobox', { name: 'Before', exact: true });
+    const after = page.getByRole('combobox', { name: 'After', exact: true });
     await before.selectOption('before');
     await after.selectOption('after');
     await rm(path.join(dir, 'before'), { recursive: true });
@@ -375,11 +394,11 @@ test('refreshing captures preserves unavailable selections explicitly and blocks
     ).toBeVisible();
     await expect(before).toHaveValue('before');
     await expect(before.locator('option:checked')).toHaveText('before · no longer available');
-    await expect(page.getByRole('button', { name: /Compare captures/ })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Compare', exact: true })).toBeDisabled();
     await before.selectOption('third');
-    await expect(page.getByRole('button', { name: /Compare captures/ })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Compare', exact: true })).toBeEnabled();
     const request = page.waitForRequest('**/api/captures/compare');
-    await page.getByRole('button', { name: /Compare captures/ }).click();
+    await page.getByRole('button', { name: 'Compare', exact: true }).click();
     expect((await request).postDataJSON()).toEqual({ before: 'third', after: 'after' });
     await expect(page.getByText('Compared third → after', { exact: false })).toBeVisible();
     await audit(page);
@@ -397,9 +416,9 @@ for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
     try {
       await page.goto(s.url);
-      await expect(page.getByRole('heading', { name: 'No comparison yet' })).toBeVisible();
-      await expect(page.getByText('Declared file inputs changed.')).toHaveCount(0);
-      await expect(page.getByRole('heading', { name: 'Choose two captures' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Compare two builds' })).toBeVisible();
+      await expect(page.getByRole('listbox', { name: 'Tasks' })).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'Choose two builds' })).toBeVisible();
       await page.getByText('4 captures in this folder').click();
       await expect(page.getByText('Incomplete', { exact: true })).toBeVisible();
       await expect(page.getByText('No summary', { exact: true })).toBeVisible();
@@ -407,21 +426,19 @@ for (const theme of ['light', 'dark'] as const) {
         page.getByText('Next: Record this build again; an interrupted capture is never compared.'),
       ).toBeVisible();
       // Keyboard only: choose the pair and compare.
-      const beforeSelect = page.getByLabel('Before build');
+      const beforeSelect = page.getByRole('combobox', { name: 'Before', exact: true });
       await beforeSelect.focus();
       await beforeSelect.selectOption('before');
-      await page.getByLabel('After build').selectOption('before');
+      await page.getByRole('combobox', { name: 'After', exact: true }).selectOption('before');
       await expect(page.getByText('Choose two different captures.')).toBeVisible();
-      await expect(page.getByRole('button', { name: /Compare captures/ })).toBeDisabled();
-      await page.getByLabel('After build').selectOption('after');
-      await page.getByRole('button', { name: /Compare captures/ }).focus();
+      await expect(page.getByRole('button', { name: 'Compare', exact: true })).toBeDisabled();
+      await page.getByRole('combobox', { name: 'After', exact: true }).selectOption('after');
+      await page.getByRole('button', { name: 'Compare', exact: true }).focus();
       await page.keyboard.press('Enter');
       await expect(
-        page.getByRole('heading', { name: 'Declared file inputs changed.' }),
+        page.getByRole('heading', { name: 'An input file changed: src/index.js' }),
       ).toBeVisible();
-      await expect(
-        page.getByText('Imported Turbo summary · complete evidence').first(),
-      ).toBeVisible();
+      await expect(page.getByText('Turborepo summary · complete').first()).toBeVisible();
       await audit(page);
       await page.screenshot({ path: preview(`captures-${theme}.png`), fullPage: true });
 
@@ -434,25 +451,23 @@ for (const theme of ['light', 'dark'] as const) {
         await held;
         await route.fulfill({ status: 422, json: { error: 'Capture after was modified.' } });
       });
-      await page.getByRole('button', { name: /Compare captures/ }).click();
+      await page.getByRole('button', { name: 'Compare', exact: true }).click();
       await expect(page.getByText(/Comparing before → after…/)).toBeVisible();
       await expect(
-        page.getByRole('heading', { name: 'Declared file inputs changed.' }),
+        page.getByRole('heading', { name: 'An input file changed: src/index.js' }),
       ).toBeVisible();
       finish!();
       await expect(page.getByRole('alert')).toContainText(
         'Capture after was modified. The previous comparison is unchanged.',
       );
       await expect(
-        page.getByRole('heading', { name: 'Declared file inputs changed.' }),
+        page.getByRole('heading', { name: 'An input file changed: src/index.js' }),
       ).toBeVisible();
 
-      // Filters expose unknown causes and unmatched tasks with counts.
-      await page.getByRole('button', { name: /^Unknown cause/ }).click();
-      await expect(page.getByRole('button', { name: /^Unknown cause/ })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      );
+      // Filters show their counts; one without a match is not offered.
+      await expect(page.getByRole('button', { name: /^Unknown cause/ })).toHaveCount(0);
+      await page.getByRole('button', { name: 'Input changed 2' }).click();
+      await expect(page.getByRole('listbox', { name: 'Tasks' }).getByRole('option')).toHaveCount(2);
 
       // Export, then reopen it offline.
       await page.getByRole('button', { name: 'Export', exact: true }).click();
@@ -463,11 +478,11 @@ for (const theme of ['light', 'dark'] as const) {
       const chooser = page.waitForEvent('filechooser');
       await page.getByRole('button', { name: 'Open report' }).click();
       await (await chooser).setFiles(saved);
-      await expect(page.getByText('Saved report · offline evidence.')).toBeVisible();
-      await expect(page.getByText('Saved report · offline', { exact: true })).toBeVisible();
+      await expect(page.getByText('Saved report.', { exact: true })).toBeVisible();
+      await expect(page.getByText('Saved report', { exact: true })).toBeVisible();
       await audit(page);
       await page.getByRole('button', { name: 'Close report' }).click();
-      await expect(page.getByText('Saved report · offline evidence.')).toHaveCount(0);
+      await expect(page.getByText('Saved report.', { exact: true })).toHaveCount(0);
       await page.setViewportSize({ width: 390, height: 844 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
@@ -516,16 +531,26 @@ test('keyboard only: find a task, follow a dependency, export and return focus',
   await expect(page.getByRole('link', { name: 'Skip to comparison' })).toBeFocused();
   await page.keyboard.press('Control+k');
   await page.keyboard.type('web');
-  const web = page.getByRole('button', { name: /@fixture\/web build/ });
-  for (let i = 0; i < 10 && !(await web.evaluate((el) => el === document.activeElement)); i++)
-    await page.keyboard.press('Tab');
+  const web = page.getByRole('option', { name: /^web#build/ });
+  // The list is one tab stop; the arrow keys move within it.
+  const focused = page.locator('[role=option]:focus');
+  for (let i = 0; i < 10 && !(await focused.count()); i++) await page.keyboard.press('Tab');
+  await page.keyboard.press('Home');
+  for (let i = 0; i < 6 && !(await web.evaluate((el) => el === document.activeElement)); i++)
+    await page.keyboard.press('ArrowDown');
   await expect(web).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'An upstream task hash changed.' })).toBeVisible();
-  const tab = page.getByRole('tab', { name: /Differences/ });
-  await tab.focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('tab', { name: /Dependencies/ })).toBeFocused();
+  await expect(
+    page.getByRole('heading', {
+      name: 'A task before it has a new cache key: @fixture/shared#build',
+    }),
+  ).toBeVisible();
+  const link = page.getByRole('button', { name: '@fixture/shared#build' });
+  await link.focus();
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('heading', { name: 'An input file changed: src/index.js' }),
+  ).toBeVisible();
   const exportButton = page.getByRole('button', { name: 'Export', exact: true });
   await exportButton.focus();
   await page.keyboard.press('Enter');
@@ -547,4 +572,30 @@ test('reduced motion: no endless decorative animation', async ({ page }) => {
     );
     expect(moving, url).toBe(0);
   }
+});
+
+test('phone: the list and the answer take turns, and focus follows', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(
+    page.getByRole('heading', { level: 1, name: '4 of 6 tasks ran in the second build.' }),
+  ).toBeVisible();
+  const answer = page.getByRole('region', { name: 'Selected task' });
+  await expect(answer).toBeHidden();
+  const web = page.getByRole('option', { name: /^web#build/ });
+  await web.click();
+  await expect(web).toBeHidden();
+  await expect(answer).toBeFocused();
+  await audit(page);
+  await page.getByRole('button', { name: '@fixture/shared#build' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'An input file changed: src/index.js' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'All tasks' }).click();
+  await expect(answer).toBeHidden();
+  await expect(page.getByRole('option', { name: /^shared#build/ })).toBeFocused();
+  // The shortcut reaches the search from an open answer as well.
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Control+k');
+  await expect(page.getByRole('textbox', { name: 'Search tasks' })).toBeFocused();
 });
