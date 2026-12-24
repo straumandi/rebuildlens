@@ -10,6 +10,7 @@
   "repository": "https://github.com/straumandi/rebuildlens",
   "license": "MIT",
   "keywords": ["turborepo", "turbo", "cache", "monorepo", "build"],
+  "skills": "./",
   "mcpServers": {
     "rebuildlens": {
       "command": "rebuildlens",

@@ -8,7 +8,7 @@
   "plugins": [
     {
       "name": "rebuildlens",
-      "source": "./"
+      "source": "./skills"
     }
   ]
 }
