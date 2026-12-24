@@ -241,7 +241,7 @@ export function Landing({ children }: { children: ReactNode }) {
               items={[
                 [
                   'Which projects does it work with?',
-                  'Projects that build with Turborepo 2.x, for example Next.js, React and Node.js. It is tested with 2.9.18, 2.10.13 and 2.11.10; reports from other 2.x versions say that they are unverified. Standalone Next.js has coarse build evidence only, so there is no standalone adapter. Nx and Gradle are not supported.',
+                  'Projects that build with Turborepo 2.x, for example Next.js, React and Node.js. It is tested with 2.9.18, 2.10.13, 2.11.10 and 2.11.17; reports from other 2.x versions say that they are unverified. Standalone Next.js has coarse build evidence only, so there is no standalone adapter. Nx and Gradle are not supported.',
                 ],
                 [
                   'Does every rerun mean wasted work?',

@@ -29,6 +29,8 @@ const matrix = [
   { pm: 'npm', turbo: '2.10.13' },
   { pm: 'npm', turbo: '2.11.10' },
   { pm: 'pnpm', turbo: '2.11.10' },
+  { pm: 'npm', turbo: '2.11.17' },
+  { pm: 'pnpm', turbo: '2.11.17' },
 ].filter((m) => !only || `${m.pm}:${m.turbo}` === only);
 assert.ok(matrix.length > 0, `Unknown --only combination: ${only}`);
 const versions = { next: '16.4.3', react: '19.3.1', vite: '7.3.7', plugin: '5.2.0', ts: '5.9.3' };

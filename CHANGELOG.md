@@ -4,6 +4,7 @@ All notable changes to RebuildLens are recorded here. Versions follow [Semantic 
 
 ## Unreleased
 
+- Turbo 2.11.17 is a verified version. Reports from it no longer carry the warning about an unverified version.
 - The footer of the inspector is a page area of its own for screen readers.
 
 ## 0.2.0 - 2026-12-24

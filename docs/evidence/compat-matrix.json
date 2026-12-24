@@ -1,7 +1,7 @@
 {
-  "recordedAt": "2026-11-03T09:50:40.127Z",
+  "recordedAt": "2026-12-24T12:32:04.508Z",
   "platform": "darwin-arm64",
-  "node": "v22.21.0",
+  "node": "v26.15.1",
   "results": [
     {
       "packageManager": "npm",
@@ -13,7 +13,7 @@
         "vite": "7.3.7",
         "plugin": "5.2.0",
         "ts": "5.9.3",
-        "node": "v22.21.0"
+        "node": "v26.15.1"
       },
       "firstRebuild": [
         {
@@ -95,11 +95,11 @@
         }
       },
       "timingMs": {
-        "coldBuild": 4680,
-        "cachedBuildMedian": 53,
-        "recordedCachedBuildMedian": 76
+        "coldBuild": 4237,
+        "cachedBuildMedian": 78,
+        "recordedCachedBuildMedian": 109
       },
-      "compareMaxRssMiB": 7,
+      "compareMaxRssMiB": 8,
       "passed": true
     },
     {
@@ -112,7 +112,7 @@
         "vite": "7.3.7",
         "plugin": "5.2.0",
         "ts": "5.9.3",
-        "node": "v22.21.0"
+        "node": "v26.15.1"
       },
       "firstRebuild": [
         {
@@ -194,11 +194,11 @@
         }
       },
       "timingMs": {
-        "coldBuild": 4054,
-        "cachedBuildMedian": 49,
-        "recordedCachedBuildMedian": 78
+        "coldBuild": 4118,
+        "cachedBuildMedian": 66,
+        "recordedCachedBuildMedian": 99
       },
-      "compareMaxRssMiB": 7,
+      "compareMaxRssMiB": 8,
       "passed": true
     },
     {
@@ -211,7 +211,7 @@
         "vite": "7.3.7",
         "plugin": "5.2.0",
         "ts": "5.9.3",
-        "node": "v22.21.0"
+        "node": "v26.15.1"
       },
       "firstRebuild": [
         {
@@ -293,11 +293,11 @@
         }
       },
       "timingMs": {
-        "coldBuild": 4593,
-        "cachedBuildMedian": 43,
-        "recordedCachedBuildMedian": 68
+        "coldBuild": 4163,
+        "cachedBuildMedian": 63,
+        "recordedCachedBuildMedian": 120
       },
-      "compareMaxRssMiB": 7,
+      "compareMaxRssMiB": 8,
       "passed": true
     },
     {
@@ -310,7 +310,7 @@
         "vite": "7.3.7",
         "plugin": "5.2.0",
         "ts": "5.9.3",
-        "node": "v22.21.0"
+        "node": "v26.15.1"
       },
       "firstRebuild": [
         {
@@ -392,18 +392,216 @@
         }
       },
       "timingMs": {
-        "coldBuild": 5629,
-        "cachedBuildMedian": 65,
-        "recordedCachedBuildMedian": 92
+        "coldBuild": 5319,
+        "cachedBuildMedian": 77,
+        "recordedCachedBuildMedian": 123
       },
-      "compareMaxRssMiB": 7,
+      "compareMaxRssMiB": 8,
+      "passed": true
+    },
+    {
+      "packageManager": "npm",
+      "turbo": "2.11.17",
+      "layout": "npm workspaces: apps/{web,app,api}, packages/ui",
+      "versions": {
+        "next": "16.4.3",
+        "react": "19.3.1",
+        "vite": "7.3.7",
+        "plugin": "5.2.0",
+        "ts": "5.9.3",
+        "node": "v26.15.1"
+      },
+      "firstRebuild": [
+        {
+          "id": "@compat/web#build",
+          "rule": "changed-input",
+          "changed": ["next-env.d.ts", "tsconfig.json"]
+        },
+        {
+          "id": "@compat/web#test",
+          "rule": "changed-input",
+          "changed": ["next-env.d.ts", "tsconfig.json"]
+        }
+      ],
+      "tasks": [
+        "@compat/api#build",
+        "@compat/api#test",
+        "@compat/app#build",
+        "@compat/app#test",
+        "@compat/ui#build",
+        "@compat/ui#test",
+        "@compat/web#build",
+        "@compat/web#test"
+      ],
+      "investigations": {
+        "unchanged": [
+          ["@compat/web#build", "MISS", "changed-input"],
+          ["@compat/web#test", "MISS", "changed-input"],
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"],
+          ["@compat/app#build", "HIT", "reused"],
+          ["@compat/app#test", "HIT", "reused"],
+          ["@compat/ui#build", "HIT", "reused"],
+          ["@compat/ui#test", "HIT", "reused"]
+        ],
+        "settled": [
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"],
+          ["@compat/app#build", "HIT", "reused"],
+          ["@compat/app#test", "HIT", "reused"],
+          ["@compat/ui#build", "HIT", "reused"],
+          ["@compat/ui#test", "HIT", "reused"],
+          ["@compat/web#build", "HIT", "reused"],
+          ["@compat/web#test", "HIT", "reused"]
+        ],
+        "sharedEdit": [
+          ["@compat/ui#build", "MISS", "changed-input"],
+          ["@compat/ui#test", "MISS", "changed-input"],
+          ["@compat/app#build", "MISS", "upstream-link"],
+          ["@compat/app#test", "MISS", "upstream-link"],
+          ["@compat/web#build", "MISS", "upstream-link"],
+          ["@compat/web#test", "MISS", "upstream-link"],
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"]
+        ],
+        "nonInputEdit": [
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"],
+          ["@compat/app#build", "HIT", "reused"],
+          ["@compat/app#test", "HIT", "reused"],
+          ["@compat/ui#build", "HIT", "reused"],
+          ["@compat/ui#test", "HIT", "reused"],
+          ["@compat/web#build", "HIT", "reused"],
+          ["@compat/web#test", "HIT", "reused"]
+        ],
+        "relocated": [
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"],
+          ["@compat/app#build", "HIT", "reused"],
+          ["@compat/app#test", "HIT", "reused"],
+          ["@compat/ui#build", "HIT", "reused"],
+          ["@compat/ui#test", "HIT", "reused"],
+          ["@compat/web#build", "HIT", "reused"],
+          ["@compat/web#test", "HIT", "reused"]
+        ],
+        "undeclaredOutput": {
+          "rule": "changed-input",
+          "changedOutFiles": 17,
+          "title": "Declared file inputs changed."
+        }
+      },
+      "timingMs": {
+        "coldBuild": 4202,
+        "cachedBuildMedian": 68,
+        "recordedCachedBuildMedian": 96
+      },
+      "compareMaxRssMiB": 8,
+      "passed": true
+    },
+    {
+      "packageManager": "pnpm",
+      "turbo": "2.11.17",
+      "layout": "pnpm workspaces: apps/{web,app,api}, packages/ui",
+      "versions": {
+        "next": "16.4.3",
+        "react": "19.3.1",
+        "vite": "7.3.7",
+        "plugin": "5.2.0",
+        "ts": "5.9.3",
+        "node": "v26.15.1"
+      },
+      "firstRebuild": [
+        {
+          "id": "@compat/web#build",
+          "rule": "changed-input",
+          "changed": ["next-env.d.ts", "tsconfig.json"]
+        },
+        {
+          "id": "@compat/web#test",
+          "rule": "changed-input",
+          "changed": ["next-env.d.ts", "tsconfig.json"]
+        }
+      ],
+      "tasks": [
+        "@compat/api#build",
+        "@compat/api#test",
+        "@compat/app#build",
+        "@compat/app#test",
+        "@compat/ui#build",
+        "@compat/ui#test",
+        "@compat/web#build",
+        "@compat/web#test"
+      ],
+      "investigations": {
+        "unchanged": [
+          ["@compat/web#build", "MISS", "changed-input"],
+          ["@compat/web#test", "MISS", "changed-input"],
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"],
+          ["@compat/app#build", "HIT", "reused"],
+          ["@compat/app#test", "HIT", "reused"],
+          ["@compat/ui#build", "HIT", "reused"],
+          ["@compat/ui#test", "HIT", "reused"]
+        ],
+        "settled": [
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"],
+          ["@compat/app#build", "HIT", "reused"],
+          ["@compat/app#test", "HIT", "reused"],
+          ["@compat/ui#build", "HIT", "reused"],
+          ["@compat/ui#test", "HIT", "reused"],
+          ["@compat/web#build", "HIT", "reused"],
+          ["@compat/web#test", "HIT", "reused"]
+        ],
+        "sharedEdit": [
+          ["@compat/ui#build", "MISS", "changed-input"],
+          ["@compat/ui#test", "MISS", "changed-input"],
+          ["@compat/app#build", "MISS", "upstream-link"],
+          ["@compat/app#test", "MISS", "upstream-link"],
+          ["@compat/web#build", "MISS", "upstream-link"],
+          ["@compat/web#test", "MISS", "upstream-link"],
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"]
+        ],
+        "nonInputEdit": [
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"],
+          ["@compat/app#build", "HIT", "reused"],
+          ["@compat/app#test", "HIT", "reused"],
+          ["@compat/ui#build", "HIT", "reused"],
+          ["@compat/ui#test", "HIT", "reused"],
+          ["@compat/web#build", "HIT", "reused"],
+          ["@compat/web#test", "HIT", "reused"]
+        ],
+        "relocated": [
+          ["@compat/api#build", "HIT", "reused"],
+          ["@compat/api#test", "HIT", "reused"],
+          ["@compat/app#build", "HIT", "reused"],
+          ["@compat/app#test", "HIT", "reused"],
+          ["@compat/ui#build", "HIT", "reused"],
+          ["@compat/ui#test", "HIT", "reused"],
+          ["@compat/web#build", "HIT", "reused"],
+          ["@compat/web#test", "HIT", "reused"]
+        ],
+        "undeclaredOutput": {
+          "rule": "changed-input",
+          "changedOutFiles": 17,
+          "title": "Declared file inputs changed."
+        }
+      },
+      "timingMs": {
+        "coldBuild": 5430,
+        "cachedBuildMedian": 82,
+        "recordedCachedBuildMedian": 105
+      },
+      "compareMaxRssMiB": 8,
       "passed": true
     }
   ],
   "scale": {
     "tasks": 2004,
-    "compareMs": 234,
-    "compareMaxRssMiB": 30,
+    "compareMs": 188,
+    "compareMaxRssMiB": 29,
     "summaryBytes": 1479378
   }
 }
