@@ -136,8 +136,41 @@ test('an agent can list builds and explain the newest one on both protocol revis
       assert.ok(counts.executed > 0);
       assert.equal(tasks[0].rule, 'changed-input');
       assert.ok(tasks.every((t) => t.rule !== 'reused'));
+      // Every text is sent once, and each task leads to its own.
+      const { explanations } = answers.compare_builds.structuredContent;
+      assert.deepEqual(
+        explanations.map((e) => e.id),
+        [...new Set(tasks.map((t) => t.explanation))],
+      );
+      assert.equal(new Set(explanations.map((e) => e.text)).size, explanations.length);
+      assert.ok(tasks.length > explanations.length, 'the fixture has tasks that share a text');
       assert.deepEqual(await client.close(), { code: 0, stray: [] });
     }
+  } finally {
+    await p.remove();
+  }
+});
+
+// An agent pays for every byte: the tool list in each session, the answers in each call. Raise a
+// limit only with a reason in the pull request.
+test('the tool list and the answers stay small', async () => {
+  const p = await project();
+  try {
+    const client = connect(['--root', p.root]);
+    await client.initialize();
+    const bytes = (value) => Buffer.byteLength(JSON.stringify(value));
+    const answer = async (name) => (await client.call(name)).structuredContent;
+    for (const [what, size, limit] of [
+      ['tools/list', bytes((await client.request('tools/list')).result.tools), 7_300],
+      ['list_builds', bytes(await answer('list_builds')), 450],
+      ['compare_builds', bytes(await answer('compare_builds')), 2_000],
+    ]) {
+      assert.ok(
+        size <= limit,
+        `${what} is ${size} bytes, the limit is ${limit}. Shorten it, or raise the limit and give the reason in the pull request.`,
+      );
+    }
+    await client.close();
   } finally {
     await p.remove();
   }
