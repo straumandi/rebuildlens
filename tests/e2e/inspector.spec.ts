@@ -217,6 +217,7 @@ test('accessibility baseline: text floor and one tab stop for the list', async (
     page.getByRole('heading', { name: 'An input file changed: src/index.js' }),
   ).toBeVisible();
   expect(await smallestVisibleFontSize(page)).toBeGreaterThanOrEqual(12);
+  await expect(page.getByRole('contentinfo')).toContainText('No telemetry.');
   // The list is one tab stop; arrows, Home and End move the choice.
   const first = page.getByRole('option', { name: /^shared#build/ });
   const last = page.getByRole('option', { name: /^api#test/ });
