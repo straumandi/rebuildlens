@@ -42,7 +42,7 @@ The server gets the folder of the open Claude Code project as `--root`. If you r
 
 `compare_builds` sends each explanation text once, in `explanations`. The `explanation` of a task is the `id` of its entry there. A field that would be empty or zero is left out, so an answer without `changesOmitted` is complete.
 
-`task_history` is available after version 0.2.1. It counts only builds with the same task names and Turbo version as the newest build, or as the summary in `like`. Other builds are listed in `otherSeries` with a path to pass as `like`. How to read a task:
+`task_history` is available since version 0.3.0. It counts only builds with the same task names and Turbo version as the newest build, or as the summary in `like`. Other builds are listed in `otherSeries` with a path to pass as `like`. How to read a task:
 
 - `ranAgain` leaves out the first build that has the task. `sameKey` and `changedKey` compare its key with the last build that had it. A missing key is `unknownKey`, never "the same".
 - `changedKey` is often correct: something changed. Use `compare_builds` with two of the builds to see what.

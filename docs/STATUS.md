@@ -1,6 +1,6 @@
 # Current implementation
 
-This describes version 0.2.1. Exact check
+This describes version 0.3.0. Exact check
 evidence for a commit lives in [the release record](RELEASE_CHECK_RECORD.md);
 refresh it for each release candidate instead of copying old results. The broader
 [implementation plan](IMPLEMENTATION_PLAN.md) remains the target design.
@@ -8,6 +8,7 @@ refresh it for each release candidate instead of copying old results. The broade
 ## Implemented
 
 - Rust CLI and bounded Turbo 2.x/schema 1 summary parser, paired-task matching, deterministic findings, JSON Schema and report contracts.
+- `rebuildlens history` and the MCP tool `task_history`: count over up to 50 recorded builds which tasks keep running again. See [the MCP guide](MCP.md#tools).
 - `rebuildlens record`: runs a Turbo build unchanged, preserves its exit status and logs (bounded), captures the summary atomically, and cancels only its own process group.
 - Versioned capture manifests (producer, adapter, tool version, imported-summary origin, per-capability completeness) and immutable capture bundles; dry-run refusal, comparability checks and missing-evidence findings. See [capture evidence](CAPTURE.md).
 - Changed file/dependency/configuration evidence, native dependency links, unmatched/missing evidence, actual cache outcomes, and explicit unknown causes.
