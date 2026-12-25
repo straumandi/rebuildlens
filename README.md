@@ -4,7 +4,7 @@
 
 <p align="center"><a href="#get-started">Get started</a> · <a href="docs/STATUS.md">What works</a> · <a href="docs/COMPATIBILITY.md">Compatibility</a> · <a href="SUPPORT.md">Support</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
-> **Version 0.3.0.** [Download](https://github.com/straumandi/rebuildlens/releases/tag/v0.3.0) a self-contained archive for macOS on Apple Silicon or Linux x64. There is no npm package or crate. Planned work is listed in [status](docs/STATUS.md#next).
+> **Version 0.3.0.** [Download](https://github.com/straumandi/rebuildlens/releases/tag/v0.3.0) a self-contained archive for macOS on Apple Silicon or Linux x64. It is also [on npm](https://www.npmjs.com/package/@straumandi/rebuildlens). Planned work is listed in [status](docs/STATUS.md#next).
 
 ## The question it answers
 
@@ -24,9 +24,19 @@ A miss can be correct. Fingerprints do not reveal changed source text or establi
 
 ## Get started
 
+### With npm, pnpm, Yarn or Bun
+
+```sh
+npx @straumandi/rebuildlens demo                  # opens the recorded example in your browser
+npm install --save-dev @straumandi/rebuildlens    # or: pnpm add -D, yarn add -D, bun add -d
+npx rebuildlens compare                           # or: pnpm exec, yarn, bunx
+```
+
+This needs Node 22 or newer on **macOS on Apple Silicon** or **Linux x64** (glibc 2.34 or newer, not Alpine). It is the same program as in the release archive, without install scripts. To have `rebuildlens` on your `PATH` for every project, use `npm install --global @straumandi/rebuildlens`.
+
 ### From a release archive
 
-Archives for **macOS on Apple Silicon** and **Linux x64** (glibc 2.39+) contain the binary, the browser UI and a recorded real-build example. Comparing needs nothing else installed: no Node, Rust, pnpm or Turbo. Download the `.tar.gz`, its `.cdx.json` inventory and the `.SHA256SUMS` file (it covers both) into one folder, and verify them before extracting:
+Archives for **macOS on Apple Silicon** and **Linux x64** (glibc 2.34 or newer) contain the binary, the browser UI and a recorded real-build example. Comparing needs nothing else installed: no Node, Rust, pnpm or Turbo. Download the `.tar.gz`, its `.cdx.json` inventory and the `.SHA256SUMS` file (it covers both) into one folder, and verify them before extracting:
 
 ```sh
 # macOS on Apple Silicon. On Linux x64 use rebuildlens-0.3.0-x86_64-unknown-linux-gnu and sha256sum -c.
@@ -48,7 +58,7 @@ The `compare` line prints the explanation for the bundled real Turbo 2.10.13 bui
 
 ### Compare your own builds
 
-Use your existing Turbo 2.x project to produce actual summaries. `rebuildlens` below is the extracted `bin/rebuildlens` (or `cargo run --` in a checkout).
+Use your existing Turbo 2.x project to produce actual summaries. `rebuildlens` below is `npx rebuildlens` if you installed it in the project, the extracted `bin/rebuildlens`, or `cargo run --` in a checkout.
 
 ```sh
 # In your project. Build scripts execute as usual.
@@ -103,7 +113,7 @@ The CLI honors `NO_COLOR`, emits plain output when piped, and uses exit code **0
 
 ## Use with AI agents
 
-**As a Claude Code plugin.** This sets up the MCP tools and the skill below for all your projects. Install the `rebuildlens` program first and make sure that it is on your `PATH`; the plugin does not contain the program. In Claude Code:
+**As a Claude Code plugin.** This sets up the MCP tools and the skill below for all your projects. It gets the program from npm, so you only need Node 22 or newer with npm. In Claude Code:
 
 ```text
 /plugin marketplace add straumandi/rebuildlens
@@ -113,8 +123,8 @@ The CLI honors `NO_COLOR`, emits plain output when piped, and uses exit code **0
 **As MCP tools** (since 0.1.1). `rebuildlens mcp` lets an agent list your recorded Turbo builds and explain why tasks ran again. It only reads files inside the project; it cannot start a build. Register it from the repository root:
 
 ```sh
-claude mcp add rebuildlens -- rebuildlens mcp      # Claude Code
-codex mcp add rebuildlens -- rebuildlens mcp       # Codex
+claude mcp add rebuildlens -- npx -y @straumandi/rebuildlens mcp    # Claude Code
+codex mcp add rebuildlens -- npx -y @straumandi/rebuildlens mcp     # Codex
 ```
 
 Other clients and the exact limits are in [the MCP guide](docs/MCP.md).

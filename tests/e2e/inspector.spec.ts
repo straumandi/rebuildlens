@@ -177,7 +177,10 @@ test('project site uses only bundled recorded data and states the release bounda
 test('install commands and agent setup work with the keyboard', async ({ page }) => {
   await page.goto('http://127.0.0.1:5174/rebuildlens/');
   const install = page.getByRole('region', { name: 'Install commands' });
-  await page.getByRole('tab', { name: 'macOS' }).click();
+  await expect(install).toContainText('npx @straumandi/rebuildlens demo');
+  await page.getByRole('tab', { name: 'npm' }).click();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'macOS' })).toBeFocused();
   await expect(install).toContainText('/rebuildlens/releases/download/v');
   await expect(install).toContainText('aarch64-apple-darwin');
   await page.keyboard.press('ArrowRight');
@@ -190,11 +193,15 @@ test('install commands and agent setup work with the keyboard', async ({ page })
   );
   await expect(install).toContainText('pnpm install --frozen-lockfile');
   await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('tab', { name: 'macOS' })).toBeFocused();
+  await expect(page.getByRole('tab', { name: 'npm' })).toBeFocused();
   const agents = page.getByRole('region', { name: 'Agent setup' });
-  await expect(agents).toContainText('claude mcp add rebuildlens -- rebuildlens mcp');
+  await expect(agents).toContainText(
+    'claude mcp add rebuildlens -- npx -y @straumandi/rebuildlens mcp',
+  );
   await page.getByRole('tab', { name: 'Codex' }).click();
-  await expect(agents).toContainText('codex mcp add rebuildlens -- rebuildlens mcp');
+  await expect(agents).toContainText(
+    'codex mcp add rebuildlens -- npx -y @straumandi/rebuildlens mcp',
+  );
 });
 async function smallestVisibleFontSize(page: import('@playwright/test').Page) {
   return page.evaluate(() => {

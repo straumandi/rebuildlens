@@ -164,7 +164,9 @@ export function Landing({ children }: { children: ReactNode }) {
               <h3>1. Install it</h3>
               <InstallCode product="rebuildlens" version={version} />
               <InstallNotes product="rebuildlens">
-                <p>The download has everything it needs to compare builds. No Node, no Rust.</p>
+                <p>
+                  npm needs Node 22 or newer. The downloads for macOS and Linux need nothing else.
+                </p>
               </InstallNotes>
             </div>
             <div className="s-split">
