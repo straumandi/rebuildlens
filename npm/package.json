@@ -1,0 +1,27 @@
+{
+  "name": "@straumandi/rebuildlens",
+  "description": "Explains why a Turborepo task ran again instead of using its cache. Command line, local inspector and MCP server for coding agents.",
+  "keywords": [
+    "build",
+    "cache",
+    "mcp",
+    "monorepo",
+    "turbo",
+    "turborepo"
+  ],
+  "homepage": "https://straumandi.github.io/rebuildlens/",
+  "bugs": "https://github.com/straumandi/rebuildlens/issues",
+  "license": "MIT",
+  "author": "Andreas Armanious (https://github.com/straumandi)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/straumandi/rebuildlens.git"
+  },
+  "bin": {
+    "rebuildlens": "launcher.mjs"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  }
+}
