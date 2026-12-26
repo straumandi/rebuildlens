@@ -30,4 +30,4 @@ Visual baselines run in a pinned container ([visual testing](VISUAL_TESTING.md))
 
 Real Next.js/React/Node layouts are verified on Turbo 2.9.18, 2.10.13, 2.11.10 and 2.11.17 with npm and on 2.11.10 and 2.11.17 with pnpm ([matrix](TURBO_COMPATIBILITY.md), #14). Release-quality UI states and pinned visual baselines are in place (#11). Release work still open: the owner-operated publication checklist (#15; see [release readiness](RELEASE_READINESS.md)). Later: Nx and Gradle adapters and runtime-cache diagnostics (#16–#18). Do not equate task-cache evidence with inner framework cache behavior.
 
-There is no npm package or crate.
+The program is on npm as `@straumandi/rebuildlens`, for npm, pnpm, Yarn and Bun. There is no crate.

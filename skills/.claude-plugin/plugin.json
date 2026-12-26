@@ -1,7 +1,7 @@
 {
   "name": "rebuildlens",
   "version": "0.3.0",
-  "description": "Explains why a Turborepo task ran again instead of using its cache. Adds read-only tools that compare recorded builds, and a skill for reading the result. Needs the rebuildlens program.",
+  "description": "Explains why a Turborepo task ran again instead of using its cache. Adds read-only tools that compare recorded builds, and a skill for reading the result. Needs Node.js 22 or newer with npm.",
   "author": {
     "name": "Andreas Armanious",
     "url": "https://github.com/straumandi"
@@ -13,8 +13,16 @@
   "skills": "./",
   "mcpServers": {
     "rebuildlens": {
-      "command": "rebuildlens",
-      "args": ["mcp", "--root", "${CLAUDE_PROJECT_DIR}"]
+      "command": "npx",
+      "args": [
+        "--prefix",
+        "${CLAUDE_PLUGIN_ROOT}",
+        "-y",
+        "@straumandi/rebuildlens@0.3.0",
+        "mcp",
+        "--root",
+        "${CLAUDE_PROJECT_DIR}"
+      ]
     }
   }
 }

@@ -4,24 +4,33 @@
 
 ## Set up
 
-Install the `rebuildlens` program first. Then register it, from the repository root:
+Register the server, from the repository root. It needs Node 22 or newer; `npx` downloads the program at the first start:
 
 ```sh
-claude mcp add rebuildlens -- rebuildlens mcp      # Claude Code
-codex mcp add rebuildlens -- rebuildlens mcp       # Codex
+claude mcp add rebuildlens -- npx -y @straumandi/rebuildlens mcp    # Claude Code
+codex mcp add rebuildlens -- npx -y @straumandi/rebuildlens mcp     # Codex
 ```
 
 Clients that use a JSON file, such as a shared `.mcp.json` for Claude Code, take the same command:
 
 ```json
-{ "mcpServers": { "rebuildlens": { "command": "rebuildlens", "args": ["mcp"] } } }
+{
+  "mcpServers": {
+    "rebuildlens": {
+      "command": "npx",
+      "args": ["-y", "@straumandi/rebuildlens", "mcp"]
+    }
+  }
+}
 ```
+
+If `rebuildlens` is a dev dependency of the project, `npx` starts that version. If you installed the program in another way, write `rebuildlens` in place of `npx -y @straumandi/rebuildlens`. If the project allows only another package manager (`devEngines`), npm refuses to run there; use `pnpm dlx @straumandi/rebuildlens` or `yarn dlx -q @straumandi/rebuildlens` instead.
 
 The project is the folder in which the client starts the server. If that is not the repository root, add `--root /path/to/repository`.
 
 ### Claude Code plugin
 
-The plugin registers this server and adds the [RebuildLens skill](https://github.com/straumandi/rebuildlens/blob/main/skills/rebuildlens/SKILL.md) in one step. It does not contain the program: `rebuildlens` must be installed and on the `PATH` with which Claude Code starts.
+The plugin registers this server and adds the [RebuildLens skill](https://github.com/straumandi/rebuildlens/blob/main/skills/rebuildlens/SKILL.md) in one step. It gets the program from npm, in exactly the version of the plugin, so you only need Node 22 or newer with npm. The first start needs the internet. Files in the project, such as `.npmrc` or `node_modules`, cannot change which program starts.
 
 ```sh
 claude plugin marketplace add straumandi/rebuildlens

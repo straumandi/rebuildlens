@@ -2,7 +2,7 @@
 name: rebuildlens
 description: Explain why a Turborepo task ran again instead of using its cache. Use when a turbo build, test or lint task shows a cache MISS that was not expected, when CI rebuilds everything, or when two turbo runs need comparing. Compares two real Turbo run summaries and returns JSON with the changed files, dependencies or configuration for each task.
 license: MIT
-compatibility: Needs the rebuildlens binary (macOS arm64 or Linux x64) and a project that uses Turbo 2.x.
+compatibility: Needs the rebuildlens program (macOS arm64 or Linux x64, also on npm as @straumandi/rebuildlens) and a project that uses Turbo 2.x.
 ---
 
 # Find out why a Turbo task ran again
@@ -15,7 +15,7 @@ RebuildLens compares two Turbo run summaries and says, per task, what changed. I
 rebuildlens --version
 ```
 
-If it is missing, tell the user and point to the install steps: https://github.com/straumandi/rebuildlens#get-started. Verify the published checksum before you run a download. There is no npm package or crate; do not install one with a similar name.
+If it is missing, tell the user and point to the install steps: https://github.com/straumandi/rebuildlens#get-started. With Node 22 or newer you can also write `npx -y @straumandi/rebuildlens` in place of `rebuildlens` in every command below; the first time, this downloads the program from npm, so ask before you do it. Only `@straumandi/rebuildlens` is the official package; do not install one with a similar name.
 
 If your client offers the `compare_builds` tool of the RebuildLens MCP server, call that (or `task_history`, if builds are slow again and again) instead of the commands below and continue with step 4.
 
