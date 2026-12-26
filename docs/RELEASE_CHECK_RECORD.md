@@ -1,5 +1,33 @@
 # Release/support check record
 
+## 0.3.3 release candidate (27 December 2026)
+
+Checked at `efc3693`; only this record and the date in the changelog were changed afterwards. The tagged commit's own evidence is its
+_Release archives (manual)_ run. This record does not approve publication.
+
+| Item                          | Result                                                                                                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Environment                   | macOS arm64, Rust 1.99.1, Node 26.15.1, pnpm 11.25.0                                                                                                   |
+| `pnpm check`                  | passed                                                                                                                                                 |
+| `pnpm check:ui`               | passed, 23 journeys                                                                                                                                    |
+| `pnpm test:visual`            | 15 views unchanged                                                                                                                                     |
+| Clean package and smoke       | passed, 6 checks, `sourceDirty: false`, 141 inventory components                                                                                       |
+| `pnpm smoke:npm`              | passed with the macOS package from this archive                                                                                                        |
+| VS Code 1.151.1               | RebuildLens as a server for all projects, before the version change: the new program finds the builds of the open folder, the published 0.3.2 does not |
+| Gemini CLI 0.74.1             | extension installed, connected and skill found, with the published 0.3.2                                                                               |
+| Cursor editor                 | **not tested**; it is not installed on this computer                                                                                                   |
+| Claude plugin directory check | `claude plugin validate ./skills --profile directory --strict` reports nothing                                                                         |
+| MCP Registry                  | `npm/server.json` accepted by `mcp-publisher validate`; not published yet                                                                              |
+| `pnpm test:packaged-ui`       | passed, 23 journeys                                                                                                                                    |
+| Compatibility                 | the report of the example differs from the one of the published 0.3.2 archive only in the program version                                              |
+| `pnpm compat:matrix`          | not run again; the supported Turbo versions and the adapter did not change since 0.3.0                                                                 |
+| `pnpm audit`                  | passed at level high                                                                                                                                   |
+| `pnpm check:security`         | not run locally; see the PR's `security` job                                                                                                           |
+| Linux x64 archive             | not run locally; see the PR's CI                                                                                                                       |
+| Publication                   | **Not performed**                                                                                                                                      |
+
+Known limitations: archives are not signed or notarized.
+
 ## 0.3.2 release candidate (26 December 2026)
 
 Checked at `294fb8c`; only this record was added afterwards. The tagged commit's own evidence is its
