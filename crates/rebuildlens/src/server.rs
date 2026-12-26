@@ -13,7 +13,7 @@ use axum::{
     routing::{get, post},
 };
 use serde_json::Value;
-use std::{io::Write, path::PathBuf, sync::Arc};
+use std::{path::PathBuf, sync::Arc};
 use tower_http::services::ServeDir;
 #[derive(Clone)]
 struct Session {
@@ -66,9 +66,7 @@ pub async fn serve(start: Start) -> Result<()> {
             crate::safe(&dir.display().to_string())
         )
     });
-    // Unlike println!, this does not end the session if nobody reads the message.
-    let _ = writeln!(
-        std::io::stdout(),
+    println!(
         "\n  RebuildLens · local evidence inspector\n\n  {url}\n\n{folder}  Read-only evidence. No commands run by the browser.\n  Ctrl+C closes the session.\n"
     );
     if !no_browser {

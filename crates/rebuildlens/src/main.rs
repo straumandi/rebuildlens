@@ -1,3 +1,6 @@
+// First, so that its macros apply to every module.
+#[macro_use]
+mod output;
 mod api;
 mod assets;
 mod brief;
@@ -166,7 +169,7 @@ enum Commands {
 #[tokio::main]
 async fn main() -> std::process::ExitCode {
     match run(Cli::parse()).await {
-        Ok(code) => std::process::ExitCode::from(code),
+        Ok(code) => output::exit_code(code),
         Err(e) => {
             eprintln!(
                 "\n  RebuildLens couldn't complete this request.\n\n  {}\n",
