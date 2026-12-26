@@ -4,7 +4,7 @@
 
 <p align="center"><a href="#get-started">Get started</a> · <a href="docs/STATUS.md">What works</a> · <a href="docs/COMPATIBILITY.md">Compatibility</a> · <a href="SUPPORT.md">Support</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
-> **Version 0.3.2.** [Download](https://github.com/straumandi/rebuildlens/releases/tag/v0.3.2) a self-contained archive for macOS on Apple Silicon or Linux x64. It is also [on npm](https://www.npmjs.com/package/@straumandi/rebuildlens). Planned work is listed in [status](docs/STATUS.md#next).
+> **Version 0.3.3.** [Download](https://github.com/straumandi/rebuildlens/releases/tag/v0.3.3) a self-contained archive for macOS on Apple Silicon or Linux x64. It is also [on npm](https://www.npmjs.com/package/@straumandi/rebuildlens). Planned work is listed in [status](docs/STATUS.md#next).
 
 ## The question it answers
 
@@ -39,9 +39,9 @@ This needs Node 22 or newer on **macOS on Apple Silicon** or **Linux x64** (glib
 Archives for **macOS on Apple Silicon** and **Linux x64** (glibc 2.34 or newer) contain the binary, the browser UI and a recorded real-build example. Comparing needs nothing else installed: no Node, Rust, pnpm or Turbo. Download the `.tar.gz`, its `.cdx.json` inventory and the `.SHA256SUMS` file (it covers both) into one folder, and verify them before extracting:
 
 ```sh
-# macOS on Apple Silicon. On Linux x64 use rebuildlens-0.3.2-x86_64-unknown-linux-gnu and sha256sum -c.
-name=rebuildlens-0.3.2-aarch64-apple-darwin
-curl -fLO "https://github.com/straumandi/rebuildlens/releases/download/v0.3.2/$name.{tar.gz,cdx.json,SHA256SUMS}"
+# macOS on Apple Silicon. On Linux x64 use rebuildlens-0.3.3-x86_64-unknown-linux-gnu and sha256sum -c.
+name=rebuildlens-0.3.3-aarch64-apple-darwin
+curl -fLO "https://github.com/straumandi/rebuildlens/releases/download/v0.3.3/$name.{tar.gz,cdx.json,SHA256SUMS}"
 shasum -a 256 -c "$name.SHA256SUMS"
 tar -xzf "$name.tar.gz"
 cd "$name"
@@ -52,7 +52,7 @@ bin/rebuildlens demo                     # opens the recorded example in your br
 bin/rebuildlens compare share/rebuildlens/examples/turbo/before.json share/rebuildlens/examples/turbo/after.json
 ```
 
-The archives are not signed or notarized by Apple. If you download with a browser instead of `curl`, macOS blocks the program with "Not Opened". After the checksum passes, run `xattr -d com.apple.quarantine rebuildlens-0.3.2-aarch64-apple-darwin.tar.gz` and extract again.
+The archives are not signed or notarized by Apple. If you download with a browser instead of `curl`, macOS blocks the program with "Not Opened". After the checksum passes, run `xattr -d com.apple.quarantine rebuildlens-0.3.3-aarch64-apple-darwin.tar.gz` and extract again.
 
 The `compare` line prints the explanation for the bundled real Turbo 2.10.13 builds and exits 0. Uninstall by deleting the extracted directory. See [releasing](docs/RELEASING.md) for the layout, inventory and verification details, and [compatibility](docs/COMPATIBILITY.md) for supported versions and troubleshooting.
 
