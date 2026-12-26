@@ -14,15 +14,7 @@
   "mcpServers": {
     "rebuildlens": {
       "command": "npx",
-      "args": [
-        "--prefix",
-        "${CLAUDE_PLUGIN_ROOT}",
-        "-y",
-        "@straumandi/rebuildlens@0.3.2",
-        "mcp",
-        "--root",
-        "${CLAUDE_PROJECT_DIR}"
-      ]
+      "args": ["--prefix", "${CLAUDE_PLUGIN_ROOT}", "-y", "@straumandi/rebuildlens@0.3.2", "mcp"]
     }
   }
 }

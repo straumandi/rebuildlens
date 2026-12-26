@@ -26,7 +26,15 @@ Clients that use a JSON file, such as a shared `.mcp.json` for Claude Code, take
 
 If `rebuildlens` is a dev dependency of the project, `npx` starts that version. If you installed the program in another way, write `rebuildlens` in place of `npx -y @straumandi/rebuildlens`. If the project allows only another package manager (`devEngines`), npm refuses to run there; use `pnpm dlx @straumandi/rebuildlens` or `yarn dlx -q @straumandi/rebuildlens` instead.
 
-The project is the folder in which the client starts the server. If that is not the repository root, add `--root /path/to/repository`.
+The project is, in this order: the folder in `--root`, the project that Claude Code names in `CLAUDE_PROJECT_DIR`, the folder that is open in the client if the client answers that question, or the folder in which the client starts the server. If several folders are open, or it is not the repository root, add `--root /path/to/repository`.
+
+### Cursor, VS Code and Gemini CLI
+
+- Cursor: [install the server](https://cursor.com/install-mcp?name=rebuildlens&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBzdHJhdW1hbmRpL3JlYnVpbGRsZW5zIiwibWNwIl19) for all projects.
+- VS Code: [install the server](https://vscode.dev/redirect/mcp/install?name=rebuildlens&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40straumandi%2Frebuildlens%22%2C%22mcp%22%5D%7D) for all projects.
+- Gemini CLI: `gemini extensions install https://github.com/straumandi/rebuildlens`. The extension also contains the skill.
+
+They need version 0.3.3 or newer of the program, because these editors can start a server outside the project. VS Code and Gemini CLI were tested; the Cursor button was not tested in the Cursor editor itself, only the same server in Cursor's command-line agent.
 
 ### Claude Code plugin
 
@@ -37,7 +45,7 @@ claude plugin marketplace add straumandi/rebuildlens
 claude plugin install rebuildlens@rebuildlens
 ```
 
-The server gets the folder of the open Claude Code project as `--root`. If you registered the server before with `claude mcp add`, remove that entry with `claude mcp remove rebuildlens`; otherwise Claude Code may offer the same tools twice.
+The server gets the folder of the open Claude Code project in `CLAUDE_PROJECT_DIR`. If you registered the server before with `claude mcp add`, remove that entry with `claude mcp remove rebuildlens`; otherwise Claude Code may offer the same tools twice.
 
 ## Tools
 

@@ -7,6 +7,7 @@ mod brief;
 mod bundle;
 mod capture;
 mod catalog;
+mod folder;
 mod history;
 mod mcp;
 mod model;
@@ -102,9 +103,10 @@ enum Commands {
         after_help = "Example:\n  claude mcp add rebuildlens -- rebuildlens mcp\n  codex mcp add rebuildlens -- rebuildlens mcp\n\nThe tools list and compare Turbo summaries inside the project folder. They run no build and write no file."
     )]
     Mcp {
-        /// Project folder. Files outside it are never read
-        #[arg(long, default_value = ".")]
-        root: PathBuf,
+        /// Project folder. Files outside it are never read. Without it: the folder that is open
+        /// in the client if it says so, otherwise the current folder
+        #[arg(long, env = "CLAUDE_PROJECT_DIR")]
+        root: Option<PathBuf>,
     },
     /// Choose and compare capture bundles from a folder in the local inspector
     #[command(
@@ -193,7 +195,7 @@ async fn run(cli: Cli) -> Result<u8> {
             Ok(0)
         }
         Commands::Mcp { root } => {
-            mcp::serve(&root).await?;
+            mcp::serve(root.as_deref()).await?;
             Ok(0)
         }
         Commands::Builds {

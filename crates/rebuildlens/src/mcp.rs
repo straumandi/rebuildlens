@@ -1,17 +1,17 @@
 //! Model Context Protocol server for coding agents, over stdin and stdout.
 //!
-//! It only reads: Turbo summaries and capture bundles inside one project folder that the
-//! person chose when they registered the server. It starts no process and writes no file.
+//! It only reads: Turbo summaries and capture bundles inside one project folder, see `folder`. It starts no process and writes no file.
 //! Running a build (`rebuildlens record --trust`) stays in the CLI on purpose, so an agent
 //! cannot approve it through this server.
 use crate::{
     brief::{self, Brief, Builds},
+    folder::Folder,
     history::{self, History},
 };
 use anyhow::{Context, Result, ensure};
 use rmcp::{
-    Json, ServerHandler, ServiceExt, handler::server::wrapper::Parameters, schemars, tool,
-    tool_handler, tool_router,
+    Json, Peer, RoleServer, ServerHandler, ServiceExt, handler::server::wrapper::Parameters,
+    schemars, tool, tool_handler, tool_router,
 };
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
@@ -63,8 +63,8 @@ struct ReadHistory {
 
 #[derive(Clone)]
 struct Server {
-    /// Canonical project folder. Nothing outside it is read.
-    root: PathBuf,
+    /// Nothing outside it is read.
+    folder: Folder,
 }
 /// Resolves a path supplied by the model. Links are followed before the check, so a link that
 /// leaves the project is refused as well.
@@ -89,9 +89,10 @@ impl Server {
     /// Runs one bounded read off the async threads. The error is the text the model sees.
     async fn read<T: Send + 'static>(
         &self,
+        client: Peer<RoleServer>,
         work: impl FnOnce(&Path) -> Result<T> + Send + 'static,
     ) -> Result<Json<T>, String> {
-        let root = self.root.clone();
+        let root = self.folder.open(&client).await?;
         let result = tokio::task::spawn_blocking(move || {
             // Every tool may look into this folder, which can be a link itself.
             let inside = match root.join(brief::RUNS).exists() {
@@ -125,10 +126,13 @@ impl Server {
     )]
     async fn list_builds(
         &self,
+        client: Peer<RoleServer>,
         Parameters(p): Parameters<ListBuilds>,
     ) -> Result<Json<Builds>, String> {
-        self.read(move |root| brief::builds(root, p.limit.unwrap_or(brief::BUILDS_DEFAULT)))
-            .await
+        self.read(client, move |root| {
+            brief::builds(root, p.limit.unwrap_or(brief::BUILDS_DEFAULT))
+        })
+        .await
     }
 
     #[tool(
@@ -144,9 +148,10 @@ impl Server {
     )]
     async fn compare_builds(
         &self,
+        client: Peer<RoleServer>,
         Parameters(p): Parameters<CompareBuilds>,
     ) -> Result<Json<Brief>, String> {
-        self.read(move |root| {
+        self.read(client, move |root| {
             let (before, after) = match (&p.before, &p.after) {
                 (Some(before), Some(after)) => (confine(root, before)?, confine(root, after)?),
                 (None, None) => brief::latest_pair(root)?,
@@ -170,9 +175,10 @@ impl Server {
     )]
     async fn task_history(
         &self,
+        client: Peer<RoleServer>,
         Parameters(p): Parameters<ReadHistory>,
     ) -> Result<Json<History>, String> {
-        self.read(move |root| {
+        self.read(client, move |root| {
             let like = p.like.map(|path| confine(root, &path)).transpose()?;
             history::history(root, p.limit.unwrap_or(brief::BUILDS_MAX), like.as_deref())
         })
@@ -187,19 +193,15 @@ impl Server {
 impl ServerHandler for Server {}
 
 /// Serves until the client closes stdin.
-pub async fn serve(root: &Path) -> Result<()> {
+pub async fn serve(root: Option<&Path>) -> Result<()> {
     use std::io::IsTerminal;
-    let shown = crate::safe(&root.display().to_string());
-    let root = root
-        .canonicalize()
-        .with_context(|| format!("Project folder {shown} could not be opened"))?;
-    ensure!(root.is_dir(), "{shown} is not a folder.");
+    let folder = Folder::new(root)?;
     if std::io::stdin().is_terminal() {
         eprintln!(
             "\n  RebuildLens is waiting for an MCP client on stdin. An agent normally starts this\n  command itself, for example after:\n\n    claude mcp add rebuildlens -- rebuildlens mcp\n\n  Press Ctrl+C to stop.\n"
         );
     }
-    let service = Server { root }
+    let service = Server { folder }
         .serve(rmcp::transport::stdio())
         .await
         .context("The MCP session could not start")?;
