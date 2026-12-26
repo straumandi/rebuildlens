@@ -4,7 +4,7 @@ All notable changes to RebuildLens are recorded here. Versions follow [Semantic 
 
 ## Unreleased
 
-## 0.3.3 - 2026-12-26
+## 0.3.3 - 2026-12-27
 
 Summary: [release notes](docs/release-notes/v0.3.3.md).
 
