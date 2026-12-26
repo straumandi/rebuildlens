@@ -1,0 +1,11 @@
+{
+  "name": "rebuildlens",
+  "version": "0.3.2",
+  "description": "Explains why a Turborepo task ran again instead of using its cache. Adds read-only tools that compare recorded builds, and a skill for reading the result. Needs Node.js 22 or newer with npm.",
+  "mcpServers": {
+    "rebuildlens": {
+      "command": "npx",
+      "args": ["--prefix", "${extensionPath}", "-y", "@straumandi/rebuildlens@0.3.2", "mcp"]
+    }
+  }
+}

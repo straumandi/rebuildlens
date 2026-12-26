@@ -120,6 +120,8 @@ The CLI honors `NO_COLOR`, emits plain output when piped, and uses exit code **0
 /plugin install rebuildlens@rebuildlens
 ```
 
+**In other editors and agents.** Install the server for [Cursor](https://cursor.com/install-mcp?name=rebuildlens&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBzdHJhdW1hbmRpL3JlYnVpbGRsZW5zIiwibWNwIl19) or [VS Code](https://vscode.dev/redirect/mcp/install?name=rebuildlens&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40straumandi%2Frebuildlens%22%2C%22mcp%22%5D%7D) with one click, or as a Gemini CLI extension with `gemini extensions install https://github.com/straumandi/rebuildlens`. It is also in the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.straumandi/rebuildlens`. The server works on the folder that is open in the editor.
+
 **As MCP tools** (since 0.1.1). `rebuildlens mcp` lets an agent list your recorded Turbo builds and explain why tasks ran again. It only reads files inside the project; it cannot start a build. Register it from the repository root:
 
 ```sh
