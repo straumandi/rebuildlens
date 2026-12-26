@@ -1,7 +1,7 @@
 # Compatibility and troubleshooting
 
-This is the supported surface of version 0.3.2. Use a checksum-verified archive from
-the [release](https://github.com/straumandi/rebuildlens/releases/tag/v0.3.2),
+This is the supported surface of version 0.3.3. Use a checksum-verified archive from
+the [release](https://github.com/straumandi/rebuildlens/releases/tag/v0.3.3),
 or build one with the pinned checkout toolchain.
 
 | Surface                | Established scope                                                                                                                                           | Boundary                                                                                                                               |
