@@ -29,6 +29,6 @@ Comparing builds only reads Turbo run summaries and captures. The program can al
 
 ## More
 
-If you want Claude to have these answers as tools, the program also contains a local MCP server: see the [guide to the tools](https://github.com/straumandi/rebuildlens/blob/main/SUPPORT.md).
+If you want Claude to have these answers as tools, the program also contains a local MCP server: see the [guide to the tools](https://github.com/straumandi/rebuildlens/blob/main/docs/MCP.md).
 
 [Privacy policy](https://github.com/straumandi/rebuildlens/blob/main/PRIVACY.md) · [Source code, MIT license](https://github.com/straumandi/rebuildlens) · [Report a problem](https://github.com/straumandi/rebuildlens/issues) · [Report a vulnerability](https://github.com/straumandi/rebuildlens/blob/main/SECURITY.md)
