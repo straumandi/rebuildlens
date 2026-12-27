@@ -17,8 +17,6 @@ rebuildlens --version
 
 If it is missing, tell the user and point to the install steps: https://github.com/straumandi/rebuildlens#get-started. Only `@straumandi/rebuildlens` is the official package; do not install one with a similar name.
 
-If your client offers the `compare_builds` tool of the RebuildLens MCP server, call that (or `task_history`, if builds are slow again and again) instead of the commands below and continue with step 4.
-
 ## 2. Get two summaries
 
 Turbo writes a summary to `.turbo/runs/<id>.json` for each run with `--summarize`. Look for existing ones first. If you need new ones, this runs the project's build scripts:
