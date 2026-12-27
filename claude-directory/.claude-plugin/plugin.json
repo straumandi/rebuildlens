@@ -1,5 +1,6 @@
 {
   "name": "rebuildlens",
+  "displayName": "RebuildLens",
   "version": "0.3.3",
   "description": "Explains why a Turborepo task ran again instead of using its cache. A skill that teaches Claude to compare recorded builds and read the result. Uses the free RebuildLens program, which you install yourself.",
   "author": {
@@ -10,5 +11,8 @@
   "repository": "https://github.com/straumandi/rebuildlens",
   "license": "MIT",
   "keywords": ["turborepo", "turbo", "cache", "monorepo", "build"],
+  "documentationUrl": "https://github.com/straumandi/rebuildlens/blob/main/claude-directory/README.md",
+  "supportUrl": "https://github.com/straumandi/rebuildlens/issues",
+  "privacyPolicyUrl": "https://github.com/straumandi/rebuildlens/blob/main/PRIVACY.md",
   "icon": "./.claude-plugin/icon.png"
 }

@@ -10,7 +10,13 @@ The skill uses the RebuildLens program, which is not part of this plugin. Follow
 
 ## Use it
 
-Record two builds with Turbo's `--summarize` option, then ask, for example: "Why did web#build run again?"
+Record two builds with Turbo's `--summarize` option, then ask, for example:
+
+- "Why did web#build run again?"
+- "Which tasks keep running again, and which cost the most time?"
+- "CI rebuilt everything. Compare these two run summaries and tell me what changed."
+
+If something does not work, see [help](https://github.com/straumandi/rebuildlens/blob/main/SUPPORT.md).
 
 ## What runs, and what it can see
 
@@ -23,6 +29,6 @@ Comparing builds only reads Turbo run summaries and captures. The program can al
 
 ## More
 
-If you want Claude to have these answers as tools, the program also contains a local MCP server: see the [guide to the tools](https://github.com/straumandi/rebuildlens/blob/main/docs/MCP.md).
+If you want Claude to have these answers as tools, the program also contains a local MCP server: see the [guide to the tools](https://github.com/straumandi/rebuildlens/blob/main/SUPPORT.md).
 
-[Source code, MIT license](https://github.com/straumandi/rebuildlens) · [Report a problem](https://github.com/straumandi/rebuildlens/issues) · [Report a vulnerability](https://github.com/straumandi/rebuildlens/blob/main/SECURITY.md)
+[Privacy policy](https://github.com/straumandi/rebuildlens/blob/main/PRIVACY.md) · [Source code, MIT license](https://github.com/straumandi/rebuildlens) · [Report a problem](https://github.com/straumandi/rebuildlens/issues) · [Report a vulnerability](https://github.com/straumandi/rebuildlens/blob/main/SECURITY.md)
