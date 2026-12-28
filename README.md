@@ -124,6 +124,8 @@ The CLI honors `NO_COLOR`, emits plain output when piped, and uses exit code **0
 
 [![rebuildlens on Glama](https://glama.ai/mcp/servers/straumandi/rebuildlens/badges/score.svg)](https://glama.ai/mcp/servers/straumandi/rebuildlens) The server is also listed on [Glama](https://glama.ai/mcp/servers/straumandi/rebuildlens).
 
+[![RebuildLens MCP server](https://mcprush.com/badge/rebuildlens-mcp/card.svg)](https://mcprush.com/to/rebuildlens-mcp?ref=badge)
+
 **As MCP tools** (since 0.1.1). `rebuildlens mcp` lets an agent list your recorded Turbo builds and explain why tasks ran again. It only reads files inside the project; it cannot start a build. Register it from the repository root:
 
 ```sh
