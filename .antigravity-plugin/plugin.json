@@ -1,0 +1,21 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "rebuildlens",
+  "displayName": "RebuildLens",
+  "version": "0.3.3",
+  "description": "Explains why a Turborepo task ran again instead of using its cache. Adds read-only tools that compare recorded builds, and a skill for reading the result. Needs Node.js 22 or newer with npm.",
+  "logo": "skills/assets/icon.png",
+  "suggestedPrompts": [
+    "Why did my last Turborepo build run tasks again instead of using the cache?",
+    "Which Turborepo tasks run again most often in my recorded builds?",
+    "Compare my two newest Turborepo builds and list the changed inputs."
+  ],
+  "author": {
+    "name": "Andreas Armanious",
+    "url": "https://github.com/straumandi"
+  },
+  "homepage": "https://straumandi.github.io/rebuildlens/",
+  "repository": "https://github.com/straumandi/rebuildlens",
+  "license": "MIT",
+  "keywords": ["turborepo", "turbo", "cache", "monorepo", "build"]
+}

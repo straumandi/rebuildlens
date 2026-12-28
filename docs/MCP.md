@@ -28,13 +28,14 @@ If `rebuildlens` is a dev dependency of the project, `npx` starts that version. 
 
 The project is, in this order: the folder in `--root`, the project that Claude Code names in `CLAUDE_PROJECT_DIR`, the folder that is open in the client if the client answers that question, or the folder in which the client starts the server. If several folders are open, or it is not the repository root, add `--root /path/to/repository`.
 
-### Cursor, VS Code and Gemini CLI
+### Cursor, VS Code, Gemini CLI and Antigravity
 
 - Cursor: [install the server](https://cursor.com/install-mcp?name=rebuildlens&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBzdHJhdW1hbmRpL3JlYnVpbGRsZW5zIiwibWNwIl19) for all projects.
 - VS Code: [install the server](https://vscode.dev/redirect/mcp/install?name=rebuildlens&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40straumandi%2Frebuildlens%22%2C%22mcp%22%5D%7D) for all projects.
 - Gemini CLI: `gemini extensions install https://github.com/straumandi/rebuildlens`. The extension also contains the skill.
+- Google Antigravity: `agy plugin install https://github.com/straumandi/rebuildlens`. The plugin also contains the skill. It needs a version newer than 0.3.3; older ones do not find the open project there.
 
-They need version 0.3.3 or newer of the program, because these editors can start a server outside the project. VS Code and Gemini CLI were tested; the Cursor button was not tested in the Cursor editor itself, only the same server in Cursor's command-line agent.
+The others need version 0.3.3 or newer of the program, because these editors can start a server outside the project. VS Code, Gemini CLI and Antigravity's command line were tested; the Cursor button was not tested in the Cursor editor itself, only the same server in Cursor's command-line agent.
 
 ### Claude Code plugin
 
